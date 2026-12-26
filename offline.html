@@ -1,0 +1,1798 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Offline calculator for Ontario & Toronto double LTT, BC PTT, and Quebec welcome tax with 2026 first-time home buyer rebates.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Canada Land Transfer Tax">
+  <meta property="og:description" content="Offline calculator for Ontario & Toronto double LTT, BC PTT, and Quebec welcome tax with 2026 first-time home buyer rebates.">
+  <title>Canada Land Transfer Tax</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-muted: #ece9df;
+  --ink: #2c382f;
+  --soft: #576359;
+  --accent: #345747;
+  --accent-ink: #ffffff;
+  --rebate: #226247;
+  --line: #dcdad0;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(32px, 5svh, 64px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 24px; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+}
+
+main {
+  width: min(100%, 64rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-row strong {
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.region-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+header small {
+  margin-inline-end: auto;
+  color: var(--soft);
+  font-size: 0.85rem;
+  user-select: text;
+}
+
+.byline {
+  opacity: 0.85;
+}
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+  padding: 9px 13px;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+button:active { filter: brightness(0.92); }
+:focus-visible { outline: 3px solid #246454; outline-offset: 2px; }
+
+#help {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.error-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: #f9ebe6;
+  border: 1px solid #d9b4a7;
+  color: #5a2617;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .workspace {
+    grid-template-columns: minmax(290px, 0.92fr) minmax(340px, 1.08fr);
+    gap: 18px;
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.field-label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.meta-pill {
+  font-size: 0.78rem;
+  color: var(--soft);
+}
+
+.pill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.jur-pill {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 500;
+  padding: 9px 10px;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.jur-pill[data-jurisdiction="on-toronto"] {
+  grid-column: 1 / -1;
+}
+
+.jur-pill[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.money-field {
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  min-height: 48px;
+}
+
+.money-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px #34574726;
+}
+
+.currency-prefix {
+  color: var(--soft);
+  font-weight: 600;
+  margin-inline-end: 6px;
+  user-select: none;
+}
+
+.money-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 10px 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--soft);
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preset-chip {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.preset-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.toggle-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-min);
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex: none;
+}
+
+.hero-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hero-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+output#netTax {
+  font-size: clamp(2rem, 8vw, 2.9rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+
+.rebate-chip {
+  color: var(--rebate);
+  font-weight: 600;
+}
+
+.sub-split {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn-secondary {
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.full-width {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.section-heading {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.breakdown-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ledger-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ledger-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: end;
+}
+
+.ledger-table th:first-child,
+.ledger-table td:first-child {
+  text-align: start;
+}
+
+.ledger-table th {
+  color: var(--soft);
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+.ledger-table tr.summary-row td {
+  font-weight: 600;
+  border-bottom: 0;
+  padding-top: 7px;
+}
+
+.ledger-table tr.rebate-row td {
+  color: var(--rebate);
+  font-weight: 600;
+}
+
+.rule-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--soft);
+  background: var(--bg);
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.disclaimer-inline {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--soft);
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop { background: #262d294d; }
+
+dialog form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+h2 { margin: 0; font-size: 1.15rem; }
+h3 { margin: 14px 0 4px; font-size: 0.96rem; }
+p { margin-top: 0.25rem; font-size: 0.92rem; }
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+
+.pref-row label { font-weight: 600; font-size: 0.92rem; }
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.dialog-section {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+#offline { display: flex; width: 100%; margin-top: 1rem; text-align: center; overflow-wrap: anywhere; }
+#update[hidden] { display: none; }
+#update { max-width: 100%; width: 100%; padding: 8px 12px; border-radius: 10px; background: var(--surface-muted); overflow-wrap: anywhere; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; font-size: 0.92rem; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--soft); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--surface-muted); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+footer { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; font-size: 0.9rem; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center; }
+footer a, summary { color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 6px 20px #0003;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+#toast:popover-open, #toast.show { opacity: 1; }
+#toast button {
+  pointer-events: auto;
+  min-height: 36px;
+  min-width: 44px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand-row">
+        <strong data-text="appTitle">Canada Land Transfer Tax</strong>
+        <span class="region-badge" data-text="regionBadge" title="Canada (ON · BC · QC)">CA</span>
+      </div>
+      <small id="version" dir="ltr"><span id="releaseTag">v001 · Beta</span> <span class="byline">by TaiOne</span></small>
+      <button id="help" type="button" aria-label="Help &amp; Tax Rules" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span data-text="errorRecovery">Something went wrong. Reset saved settings to recover.</span>
+      <button id="recoverBtn" type="button" data-text="recoverBtn">Reset settings</button>
+    </div>
+
+    <div class="workspace">
+      <section class="card inputs-card" aria-label="Calculator inputs">
+        <div class="field-group">
+          <div class="label-row">
+            <span class="field-label" data-text="jurisdictionLabel">Jurisdiction</span>
+            <span class="meta-pill" data-text="regionNote">Canada · 2026 Rates</span>
+          </div>
+          <div id="jurisdictionGroup" class="pill-grid" role="radiogroup" aria-label="Jurisdiction">
+            <button type="button" class="jur-pill" data-jurisdiction="on-toronto" aria-pressed="true" data-text="jurOnToronto">Toronto (Double LTT)</button>
+            <button type="button" class="jur-pill" data-jurisdiction="on" aria-pressed="false" data-text="jurOn">Ontario</button>
+            <button type="button" class="jur-pill" data-jurisdiction="bc" aria-pressed="false" data-text="jurBc">British Columbia</button>
+            <button type="button" class="jur-pill" data-jurisdiction="qc-montreal" aria-pressed="false" data-text="jurQcMontreal">Montréal (QC)</button>
+            <button type="button" class="jur-pill" data-jurisdiction="qc" aria-pressed="false" data-text="jurQc">Quebec (Other)</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="priceInput" data-text="priceLabel">Purchase price (CAD)</label>
+          <div class="money-field" dir="ltr">
+            <span class="currency-prefix" aria-hidden="true">$</span>
+            <input id="priceInput" type="text" inputmode="numeric" autocomplete="off" value="750000" aria-describedby="priceHint">
+          </div>
+          <p id="priceHint" class="field-hint" data-text="priceHint">Enter fair market value before GST/HST/QST.</p>
+          <div id="presetRow" class="preset-row" dir="ltr">
+            <button type="button" class="preset-chip" data-price="500000">$500k</button>
+            <button type="button" class="preset-chip" data-price="750000">$750k</button>
+            <button type="button" class="preset-chip" data-price="1000000">$1M</button>
+            <button type="button" class="preset-chip" data-price="1500000">$1.5M</button>
+          </div>
+        </div>
+
+        <div id="qcAssessWrap" class="field-group" hidden>
+          <label class="field-label" for="assessmentInput" data-text="assessLabel">Municipal assessment × factor (optional)</label>
+          <div class="money-field" dir="ltr">
+            <span class="currency-prefix" aria-hidden="true">$</span>
+            <input id="assessmentInput" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="assessHint">
+          </div>
+          <p id="assessHint" class="field-hint" data-text="assessHint">Quebec uses whichever is higher: price or adjusted assessment.</p>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label" data-text="optionsLabel">Buyer eligibility</span>
+          <div class="toggle-stack">
+            <label class="toggle-row" for="fthb">
+              <input id="fthb" type="checkbox">
+              <span data-text="fthbLabel">First-time home buyer</span>
+            </label>
+            <label id="newBuildWrap" class="toggle-row" for="newBuild" hidden>
+              <input id="newBuild" type="checkbox">
+              <span data-text="newBuildLabel">Newly built home (BC)</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card result-card" aria-live="polite">
+        <div class="hero-block">
+          <span id="resultLabel" class="hero-label" data-text="resultNetLabel">Estimated net transfer tax</span>
+          <output id="netTax" dir="ltr">$22,950</output>
+          <div id="resultMeta" class="result-meta"></div>
+          <div id="subSplit" class="sub-split" hidden></div>
+        </div>
+
+        <div class="action-row">
+          <button id="shareBtn" type="button" class="btn-primary" data-text="shareBtn">Share / Copy Summary</button>
+          <button id="resetBtn" type="button" class="btn-secondary" data-text="resetBtn">Reset</button>
+        </div>
+
+        <div class="breakdown-block">
+          <h2 class="section-heading" data-text="breakdownTitle">Marginal bracket breakdown</h2>
+          <div id="breakdownBody" class="breakdown-body"></div>
+        </div>
+
+        <p id="ruleNote" class="rule-note"></p>
+        <p class="disclaimer-inline" data-text="disclaimerShort">Estimate only for local planning — not official legal, tax, or real estate advice.</p>
+      </section>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Tax Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="pref-row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <div class="dialog-section">
+      <h3 data-text="rulesTitle">2026 Rules, Sources &amp; Disclaimer</h3>
+      <p data-text="rulesBody"></p>
+      <button id="copyLinkBtn" type="button" class="btn-secondary full-width" data-text="copyLinkBtn">Copy scenario link</button>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ca-land-transfer&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undoBtn">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// (A) Hard-region-limited CA Beta: Canadian English (en) + Canadian French (fr).
+// Full 18-language UI will be added before graduating from Beta to GA.
+const messages = {
+  "en": {
+    "name": "English (Canada)",
+    "appTitle": "Canada Land Transfer Tax",
+    "metaDescription": "Offline calculator for Ontario & Toronto double LTT, BC PTT, and Quebec welcome tax with 2026 first-time home buyer rebates.",
+    "regionBadge": "CA",
+    "regionNote": "Canada · 2026 Rates",
+    "jurisdictionLabel": "Jurisdiction",
+    "jurOnToronto": "Toronto (Double LTT)",
+    "jurOn": "Ontario",
+    "jurBc": "British Columbia",
+    "jurQcMontreal": "Montréal (QC)",
+    "jurQc": "Quebec (Other)",
+    "priceLabel": "Purchase price (CAD)",
+    "priceHint": "Enter fair market value before GST/HST/QST.",
+    "assessLabel": "Municipal assessment × factor (optional)",
+    "assessHint": "Quebec uses whichever is higher: price or adjusted assessment.",
+    "optionsLabel": "Buyer eligibility",
+    "fthbLabel": "First-time home buyer",
+    "newBuildLabel": "Newly built home (BC)",
+    "resultNetLabel": "Estimated net transfer tax",
+    "resultMunicipalLabel": "Municipal welcome tax bill (30 days)",
+    "effectiveRate": "{rate}% effective",
+    "grossLabel": "Gross {amount}",
+    "rebateLabel": "Rebate −{amount}",
+    "creditLabel": "Est. QC credit −{amount}",
+    "netAfterCredit": "Net after credit: {amount}",
+    "torontoSplit": "ON {prov} + Toronto {muni}",
+    "shareBtn": "Share / Copy Summary",
+    "resetBtn": "Reset",
+    "undoBtn": "Undo",
+    "copiedToast": "Summary & link copied.",
+    "shareFailed": "Could not share or copy automatically.",
+    "resetToast": "Reset to default scenario.",
+    "restoredToast": "Previous values restored.",
+    "errorRecovery": "Something went wrong. Reset saved settings to recover.",
+    "recoverBtn": "Reset settings",
+    "breakdownTitle": "Marginal bracket breakdown",
+    "colTier": "Bracket",
+    "colRate": "Rate",
+    "colTaxable": "Portion",
+    "colTax": "Tax",
+    "secOnProv": "Ontario Provincial LTT",
+    "secToMuni": "Toronto Municipal LTT (Apr 2026 rates)",
+    "secBcPtt": "BC Property Transfer Tax",
+    "secQcMontreal": "City of Montréal Welcome Tax (2026)",
+    "secQcStandard": "Quebec Standard Municipal Brackets (2026)",
+    "tierUpTo": "Up to {max}",
+    "tierRange": "{min} – {max}",
+    "tierOver": "Over {min}",
+    "subtotalLine": "Gross tax",
+    "rebateLine": "Eligible rebate / exemption",
+    "creditLine": "Revenu Québec refundable credit (2026)",
+    "netLine": "Net payable",
+    "noteOnToronto": "Toronto buyers pay both Ontario Provincial LTT and Toronto Municipal LTT. First-time buyers can claim up to $4,000 (ON) + $4,475 (Toronto) = $8,475 total at closing. Toronto luxury rates above $3M reflect the April 1, 2026 schedule (1–2 residential units).",
+    "noteOn": "Ontario Provincial LTT applies across the province outside Toronto. Eligible first-time buyers receive up to $4,000 off at closing (full tax waived up to ~$368,333).",
+    "noteBcFthb": "BC First-Time Home Buyers' Program exempts the first $500,000 (up to $8,000 savings) on homes up to $835,000, phasing out between $835,000 and $860,000.",
+    "noteBcNewBuild": "BC Newly Built Home Exemption waives 100% of PTT up to $1,100,000, phasing out between $1,100,000 and $1,150,000. Cannot be stacked with FTHB.",
+    "noteBcBoth": "BC FTHB and Newly Built Home Exemption cannot be stacked; the larger relief ({amount}) is applied automatically.",
+    "noteBcStandard": "BC standard residential PTT: 1% up to $200k, 2% to $2M, 3% to $3M, and 5% (3% + 2% further residential tax) over $3M.",
+    "noteQcMontreal": "Montréal 2026 brackets scale up to 4.0% over $3,113,000. Under Quebec's 2026 refundable tax credit (effective Jan 1, 2026), eligible first-time buyers pay the municipal bill first and claim up to $5,875 from Revenu Québec (phases out $750k–$1M).",
+    "noteQcStandard": "Quebec 2026 indexed baseline: 0.5% to $62,900, 1.0% to $315,000, and 1.5% above (municipalities outside Montréal may set up to 3.0% above $500k). Eligible 2026 first-time buyers can claim up to $5,875 via Revenu Québec (phases out $750k–$1M).",
+    "disclaimerShort": "Estimate only for local planning — not official legal, tax, or real estate advice.",
+    "help": "Help & Tax Rules",
+    "close": "Close",
+    "language": "Language",
+    "auto": "Automatic",
+    "rulesTitle": "2026 Rules, Sources & Disclaimer",
+    "rulesBody": "All calculations run 100% locally on your device. Constants reflect 2026 statutory schedules: Ontario Land Transfer Tax Act (1–2 single-family residences), City of Toronto MLTT (including April 1, 2026 luxury brackets >$3M), BC Property Transfer Tax Act ($835k FTHB & $1.1M Newly Built thresholds), and Quebec 2026 indexed welcome tax brackets + Revenu Québec 2026 first-time buyer refundable tax credit (max $5,875). Excludes non-resident/foreign buyer taxes (e.g., ON NRST, BC additional foreign buyer tax), municipal surcharges outside Toronto/Montréal, legal fees, and title insurance. Always confirm closing adjustments with your lawyer or notary.",
+    "copyLinkBtn": "Copy scenario link",
+    "linkCopiedToast": "Scenario link copied.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "fr": {
+    "name": "Français (Canada)",
+    "appTitle": "Droits de mutation immobilière",
+    "metaDescription": "Calculateur hors ligne des droits de cession immobilière au Canada : Ontario et double taxe de Toronto, C.-B. et taxe de bienvenue au Québec (2026).",
+    "regionBadge": "CA",
+    "regionNote": "Canada · Barèmes 2026",
+    "jurisdictionLabel": "Territoire",
+    "jurOnToronto": "Toronto (Double taxe)",
+    "jurOn": "Ontario",
+    "jurBc": "Colombie-Britannique",
+    "jurQcMontreal": "Montréal (QC)",
+    "jurQc": "Québec (Autres)",
+    "priceLabel": "Prix d'achat (CAD)",
+    "priceHint": "Entrez la juste valeur marchande avant TPS/TVQ/TVH.",
+    "assessLabel": "Évaluation municipale × facteur (optionnel)",
+    "assessHint": "Le Québec retient le montant le plus élevé entre le prix et l'évaluation ajustée.",
+    "optionsLabel": "Admissibilité de l'acheteur",
+    "fthbLabel": "Premier acheteur",
+    "newBuildLabel": "Habitation neuve (C.-B.)",
+    "resultNetLabel": "Droits nets estimés",
+    "resultMunicipalLabel": "Facture municipale (30 jours)",
+    "effectiveRate": "Taux effectif {rate} %",
+    "grossLabel": "Brut {amount}",
+    "rebateLabel": "Remise −{amount}",
+    "creditLabel": "Crédit QC est. −{amount}",
+    "netAfterCredit": "Net après crédit : {amount}",
+    "torontoSplit": "ON {prov} + Toronto {muni}",
+    "shareBtn": "Partager / Copier le résumé",
+    "resetBtn": "Réinitialiser",
+    "undoBtn": "Annuler",
+    "copiedToast": "Résumé et lien copiés.",
+    "shareFailed": "Impossible de partager ou copier automatiquement.",
+    "resetToast": "Paramètres par défaut rétablis.",
+    "restoredToast": "Valeurs précédentes rétablies.",
+    "errorRecovery": "Une erreur est survenue. Réinitialisez les paramètres pour continuer.",
+    "recoverBtn": "Réinitialiser les réglages",
+    "breakdownTitle": "Détail par tranches marginales",
+    "colTier": "Tranche",
+    "colRate": "Taux",
+    "colTaxable": "Portion",
+    "colTax": "Droits",
+    "secOnProv": "Droits provinciaux de l'Ontario",
+    "secToMuni": "Droits municipaux de Toronto (avril 2026)",
+    "secBcPtt": "Taxe de transfert foncier de la C.-B.",
+    "secQcMontreal": "Taxe de bienvenue de Montréal (2026)",
+    "secQcStandard": "Barème provincial du Québec (2026)",
+    "tierUpTo": "Jusqu'à {max}",
+    "tierRange": "{min} – {max}",
+    "tierOver": "Plus de {min}",
+    "subtotalLine": "Droits bruts",
+    "rebateLine": "Remise / exemption admissible",
+    "creditLine": "Crédit d'impôt remboursable Revenu Québec (2026)",
+    "netLine": "Montant net",
+    "noteOnToronto": "À Toronto, l'acheteur paie les droits provinciaux de l'Ontario ET les droits municipaux de Toronto. Un premier acheteur peut obtenir jusqu'à 4 000 $ (ON) + 4 475 $ (Toronto) = 8 475 $ à la clôture. Barème de luxe > 3 M$ en vigueur depuis le 1er avril 2026.",
+    "noteOn": "Les droits provinciaux de l'Ontario s'appliquent partout hors Toronto. Les premiers acheteurs admissibles reçoivent jusqu'à 4 000 $ de remboursement à la clôture.",
+    "noteBcFthb": "Le programme pour premiers acheteurs de la C.-B. exonère les premiers 500 000 $ (jusqu'à 8 000 $) jusqu'à 835 000 $, avec réduction graduelle de 835 000 $ à 860 000 $.",
+    "noteBcNewBuild": "L'exemption pour habitation neuve de la C.-B. annule 100 % de la taxe jusqu'à 1 100 000 $, avec réduction graduelle jusqu'à 1 150 000 $. Non cumulable avec le programme premier acheteur.",
+    "noteBcBoth": "Les deux exemptions de la C.-B. ne sont pas cumulables ; l'allègement le plus élevé ({amount}) est appliqué automatiquement.",
+    "noteBcStandard": "Barème résidentiel de la C.-B. : 1 % jusqu'à 200 k$, 2 % jusqu'à 2 M$, 3 % jusqu'à 3 M$, et 5 % au-delà de 3 M$.",
+    "noteQcMontreal": "Le barème 2026 de Montréal monte jusqu'à 4,0 % au-delà de 3 113 000 $. Avec le crédit d'impôt remboursable 2026 du Québec (acquisitions dès le 1er janv. 2026), l'acheteur paie d'abord la facture municipale puis réclame jusqu'à 5 875 $ auprès de Revenu Québec (réduction entre 750 k$ et 1 M$).",
+    "noteQcStandard": "Barème québécois indexé 2026 : 0,5 % jusqu'à 62 900 $, 1,0 % jusqu'à 315 000 $ et 1,5 % au-delà (certaines municipalités appliquent jusqu'à 3,0 % au-dessus de 500 000 $). Crédit premier acheteur 2026 jusqu'à 5 875 $ via Revenu Québec (réduction entre 750 k$ et 1 M$).",
+    "disclaimerShort": "Estimation locale à titre indicatif seulement — ne constitue pas un avis juridique ou fiscal.",
+    "help": "Aide et barèmes",
+    "close": "Fermer",
+    "language": "Langue",
+    "auto": "Automatique",
+    "rulesTitle": "Barèmes 2026, sources et avis",
+    "rulesBody": "Tous les calculs s'effectuent à 100 % localement sur votre appareil. Les taux reflètent les barèmes officiels 2026 : Ontario Land Transfer Tax (1–2 logements), Ville de Toronto (incluant les tranches > 3 M$ du 1er avril 2026), Colombie-Britannique PTT (seuils de 835 k$ et 1,1 M$) et Québec 2026 (barèmes indexés, Ville de Montréal et crédit d'impôt remboursable de Revenu Québec jusqu'à 5 875 $). Exclut les taxes pour acheteurs étrangers, les frais juridiques et l'assurance titres. Confirmez toujours les montants finaux avec votre notaire ou avocat.",
+    "copyLinkBtn": "Copier le lien du scénario",
+    "linkCopiedToast": "Lien du scénario copié.",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CaLtt = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const TAX_YEAR = 2026;
+  const MAX_PRICE = 100000000;
+
+  const JURISDICTIONS = Object.freeze([
+    { id: 'on-toronto', province: 'ON', city: 'Toronto', doubleTax: true },
+    { id: 'on', province: 'ON', city: null, doubleTax: false },
+    { id: 'bc', province: 'BC', city: null, doubleTax: false },
+    { id: 'qc-montreal', province: 'QC', city: 'Montréal', doubleTax: false },
+    { id: 'qc', province: 'QC', city: null, doubleTax: false }
+  ]);
+
+  const ON_PROVINCIAL_BRACKETS = Object.freeze([
+    [0, 55000, 0.005],
+    [55000, 250000, 0.01],
+    [250000, 400000, 0.015],
+    [400000, 2000000, 0.02],
+    [2000000, Infinity, 0.025]
+  ]);
+
+  // Effective April 1, 2026 for Toronto 1-2 single-family residential properties
+  const TORONTO_MUNICIPAL_BRACKETS = Object.freeze([
+    [0, 55000, 0.005],
+    [55000, 250000, 0.01],
+    [250000, 400000, 0.015],
+    [400000, 2000000, 0.02],
+    [2000000, 3000000, 0.025],
+    [3000000, 4000000, 0.044],
+    [4000000, 5000000, 0.0545],
+    [5000000, 10000000, 0.065],
+    [10000000, 20000000, 0.0755],
+    [20000000, Infinity, 0.086]
+  ]);
+
+  // British Columbia residential PTT (3% over $2M + 2% further tax over $3M = 5%)
+  const BC_BRACKETS = Object.freeze([
+    [0, 200000, 0.01],
+    [200000, 2000000, 0.02],
+    [2000000, 3000000, 0.03],
+    [3000000, Infinity, 0.05]
+  ]);
+
+  // Quebec 2026 indexed standard brackets
+  const QC_STANDARD_BRACKETS = Object.freeze([
+    [0, 62900, 0.005],
+    [62900, 315000, 0.01],
+    [315000, Infinity, 0.015]
+  ]);
+
+  // City of Montreal 2026 municipal brackets
+  const QC_MONTREAL_BRACKETS = Object.freeze([
+    [0, 62900, 0.005],
+    [62900, 315000, 0.01],
+    [315000, 552300, 0.015],
+    [552300, 1104700, 0.02],
+    [1104700, 2136500, 0.025],
+    [2136500, 3113000, 0.035],
+    [3113000, Infinity, 0.04]
+  ]);
+
+  function roundCents(value) {
+    return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+  }
+
+  function clampAmount(raw) {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(roundCents(n), MAX_PRICE);
+  }
+
+  function computeMarginal(amount, brackets) {
+    const rows = [];
+    let total = 0;
+    for (const [min, max, rate] of brackets) {
+      if (amount <= min) break;
+      const upper = max === Infinity ? amount : Math.min(amount, max);
+      const taxable = roundCents(upper - min);
+      if (taxable <= 0) continue;
+      const tax = roundCents(taxable * rate);
+      total = roundCents(total + tax);
+      rows.push({ min, max, rate, taxable, tax });
+    }
+    return { total, rows };
+  }
+
+  function calculateTax(input = {}) {
+    const jurisdiction = JURISDICTIONS.some(j => j.id === input.jurisdiction)
+      ? input.jurisdiction
+      : 'on-toronto';
+    const price = clampAmount(input.price);
+    const assessmentBase = clampAmount(input.assessmentBase);
+    const isFthb = Boolean(input.isFthb);
+    const isNewBuild = Boolean(input.isNewBuild);
+
+    if (jurisdiction === 'on') {
+      const prov = computeMarginal(price, ON_PROVINCIAL_BRACKETS);
+      const rebate = isFthb ? roundCents(Math.min(prov.total, 4000)) : 0;
+      const netTax = roundCents(Math.max(0, prov.total - rebate));
+      return {
+        taxYear: TAX_YEAR,
+        jurisdiction,
+        province: 'ON',
+        price,
+        taxBase: price,
+        grossTax: prov.total,
+        rebate,
+        netTax,
+        dueAtClosing: netTax,
+        rebateTiming: 'closing',
+        effectiveRate: price > 0 ? (netTax / price) * 100 : 0,
+        sections: [
+          {
+            id: 'on-provincial',
+            gross: prov.total,
+            rebate,
+            net: netTax,
+            rows: prov.rows
+          }
+        ],
+        appliedProgram: rebate > 0 ? 'on-fthb' : null
+      };
+    }
+
+    if (jurisdiction === 'on-toronto') {
+      const prov = computeMarginal(price, ON_PROVINCIAL_BRACKETS);
+      const muni = computeMarginal(price, TORONTO_MUNICIPAL_BRACKETS);
+      const provRebate = isFthb ? roundCents(Math.min(prov.total, 4000)) : 0;
+      const muniRebate = isFthb ? roundCents(Math.min(muni.total, 4475)) : 0;
+      const provNet = roundCents(Math.max(0, prov.total - provRebate));
+      const muniNet = roundCents(Math.max(0, muni.total - muniRebate));
+      const grossTax = roundCents(prov.total + muni.total);
+      const rebate = roundCents(provRebate + muniRebate);
+      const netTax = roundCents(provNet + muniNet);
+      return {
+        taxYear: TAX_YEAR,
+        jurisdiction,
+        province: 'ON',
+        price,
+        taxBase: price,
+        grossTax,
+        rebate,
+        netTax,
+        dueAtClosing: netTax,
+        rebateTiming: 'closing',
+        effectiveRate: price > 0 ? (netTax / price) * 100 : 0,
+        provincial: { gross: prov.total, rebate: provRebate, net: provNet },
+        municipal: { gross: muni.total, rebate: muniRebate, net: muniNet },
+        sections: [
+          {
+            id: 'on-provincial',
+            gross: prov.total,
+            rebate: provRebate,
+            net: provNet,
+            rows: prov.rows
+          },
+          {
+            id: 'to-municipal',
+            gross: muni.total,
+            rebate: muniRebate,
+            net: muniNet,
+            rows: muni.rows
+          }
+        ],
+        appliedProgram: rebate > 0 ? 'on-to-fthb' : null
+      };
+    }
+
+    if (jurisdiction === 'bc') {
+      const bc = computeMarginal(price, BC_BRACKETS);
+      let fthbExemption = 0;
+      if (isFthb && price > 0) {
+        if (price <= 500000) {
+          fthbExemption = bc.total;
+        } else if (price <= 835000) {
+          fthbExemption = Math.min(bc.total, 8000);
+        } else if (price < 860000) {
+          fthbExemption = roundCents(8000 * ((860000 - price) / 25000));
+        }
+      }
+      let newBuildExemption = 0;
+      if (isNewBuild && price > 0) {
+        if (price <= 1100000) {
+          newBuildExemption = bc.total;
+        } else if (price < 1150000) {
+          newBuildExemption = roundCents(bc.total * ((1150000 - price) / 50000));
+        }
+      }
+      let rebate = 0;
+      let appliedProgram = null;
+      if (newBuildExemption > fthbExemption) {
+        rebate = newBuildExemption;
+        appliedProgram = 'bc-new-build';
+      } else if (fthbExemption > 0) {
+        rebate = fthbExemption;
+        appliedProgram = 'bc-fthb';
+      }
+      rebate = roundCents(Math.min(bc.total, rebate));
+      const netTax = roundCents(Math.max(0, bc.total - rebate));
+      return {
+        taxYear: TAX_YEAR,
+        jurisdiction,
+        province: 'BC',
+        price,
+        taxBase: price,
+        grossTax: bc.total,
+        rebate,
+        netTax,
+        dueAtClosing: netTax,
+        rebateTiming: 'closing',
+        effectiveRate: price > 0 ? (netTax / price) * 100 : 0,
+        fthbExemption,
+        newBuildExemption,
+        bothSelected: isFthb && isNewBuild,
+        sections: [
+          {
+            id: 'bc-ptt',
+            gross: bc.total,
+            rebate,
+            net: netTax,
+            rows: bc.rows
+          }
+        ],
+        appliedProgram
+      };
+    }
+
+    // Quebec (Montréal or standard municipal schedule)
+    const isMontreal = jurisdiction === 'qc-montreal';
+    const taxBase = roundCents(Math.max(price, assessmentBase));
+    const brackets = isMontreal ? QC_MONTREAL_BRACKETS : QC_STANDARD_BRACKETS;
+    const qc = computeMarginal(taxBase, brackets);
+
+    // Quebec 2026 Refundable Tax Credit for Home Ownership (effective Jan 1, 2026)
+    let rebate = 0;
+    if (isFthb && taxBase > 0 && taxBase < 1000000) {
+      const basePart = Math.min(qc.total, 5000);
+      const extraPart = Math.min(Math.max(qc.total - 5000, 0), 3500) * 0.25;
+      const maxCredit = roundCents(basePart + extraPart);
+      if (taxBase <= 750000) {
+        rebate = maxCredit;
+      } else {
+        rebate = roundCents(maxCredit * ((1000000 - taxBase) / 250000));
+      }
+    }
+    const netTax = roundCents(Math.max(0, qc.total - rebate));
+    return {
+      taxYear: TAX_YEAR,
+      jurisdiction,
+      province: 'QC',
+      price,
+      taxBase,
+      assessmentApplied: assessmentBase > price,
+      grossTax: qc.total,
+      rebate,
+      netTax,
+      dueAtClosing: qc.total,
+      rebateTiming: rebate > 0 ? 'tax-credit' : 'municipal-bill',
+      effectiveRate: taxBase > 0 ? (netTax / taxBase) * 100 : 0,
+      sections: [
+        {
+          id: isMontreal ? 'qc-montreal' : 'qc-standard',
+          gross: qc.total,
+          rebate,
+          net: netTax,
+          rows: qc.rows
+        }
+      ],
+      appliedProgram: rebate > 0 ? 'qc-fthb-2026' : null
+    };
+  }
+
+  return {
+    TAX_YEAR,
+    MAX_PRICE,
+    JURISDICTIONS,
+    ON_PROVINCIAL_BRACKETS,
+    TORONTO_MUNICIPAL_BRACKETS,
+    BC_BRACKETS,
+    QC_STANDARD_BRACKETS,
+    QC_MONTREAL_BRACKETS,
+    roundCents,
+    clampAmount,
+    computeMarginal,
+    calculateTax
+  };
+});
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'ca-land-transfer.language';
+const stateStorageKey = 'ca-land-transfer.state.v1';
+const DEFAULT_STATE = Object.freeze({
+  schemaVersion: 1,
+  jurisdiction: 'on-toronto',
+  price: 750000,
+  assessmentBase: 0,
+  isFthb: false,
+  isNewBuild: false
+});
+
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+const errorBanner = el('errorBanner');
+let toastTimer = 0;
+let undoSnapshot = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove('show');
+  undoBtn.hidden = true;
+  undoSnapshot = null;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  const hasUndo = typeof options.onUndo === 'function';
+  undoSnapshot = hasUndo ? options.onUndo : null;
+  undoBtn.hidden = !hasUndo;
+  const durationMs = options.durationMs ?? (hasUndo ? 4500 : 1800);
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, durationMs);
+}
+
+undoBtn.onclick = () => {
+  const fn = undoSnapshot;
+  hideToast();
+  if (typeof fn === 'function') fn();
+};
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function fmtMoney(amount, lang, decimals = 0) {
+  const locale = lang === 'fr' ? 'fr-CA' : 'en-CA';
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'CAD',
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    }).format(amount);
+  } catch {
+    return '$' + Math.round(amount).toLocaleString('en-CA');
+  }
+}
+
+function fmtMoneyAuto(amount, lang) {
+  const hasCents = Math.abs(amount - Math.round(amount)) >= 0.005;
+  return fmtMoney(amount, lang, hasCents ? 2 : 0);
+}
+
+function fmtRate(rate, lang) {
+  const pct = Number((rate * 100).toFixed(2));
+  return lang === 'fr' ? String(pct).replace('.', ',') + ' %' : pct + '%';
+}
+
+function tpl(str, vars) {
+  return String(str).replace(/\{(\w+)\}/g, (_, k) => (Object.hasOwn(vars, k) ? vars[k] : ''));
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
+
+const releaseTag = el('releaseTag');
+if (releaseTag) releaseTag.textContent = RELEASE + ' · Beta';
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function sanitizeState(raw) {
+  const jurValid = CaLtt.JURISDICTIONS.some(j => j.id === raw?.jurisdiction);
+  return {
+    schemaVersion: 1,
+    jurisdiction: jurValid ? raw.jurisdiction : DEFAULT_STATE.jurisdiction,
+    price: CaLtt.clampAmount(raw?.price ?? DEFAULT_STATE.price),
+    assessmentBase: CaLtt.clampAmount(raw?.assessmentBase ?? 0),
+    isFthb: Boolean(raw?.isFthb),
+    isNewBuild: Boolean(raw?.isNewBuild)
+  };
+}
+
+function loadInitialState() {
+  let state = { ...DEFAULT_STATE };
+  try {
+    const saved = localStorage.getItem(stateStorageKey);
+    if (saved) state = sanitizeState(JSON.parse(saved));
+  } catch {
+    state = { ...DEFAULT_STATE };
+  }
+  const hash = location.hash.replace(/^#/, '');
+  if (hash) {
+    const params = new URLSearchParams(hash);
+    if (params.has('j') || params.has('p')) {
+      state = sanitizeState({
+        jurisdiction: params.get('j') || state.jurisdiction,
+        price: params.has('p') ? Number(params.get('p')) : state.price,
+        assessmentBase: params.has('a') ? Number(params.get('a')) : 0,
+        isFthb: params.get('fthb') === '1',
+        isNewBuild: params.get('new') === '1'
+      });
+    }
+  }
+  return state;
+}
+
+let state = loadInitialState();
+
+function persistState() {
+  try {
+    localStorage.setItem(stateStorageKey, JSON.stringify(state));
+  } catch {}
+}
+
+function parseMoneyInput(str) {
+  const cleaned = String(str ?? '').replace(/[^0-9.]/g, '');
+  if (!cleaned) return 0;
+  const parts = cleaned.split('.');
+  const normalized = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : cleaned;
+  return CaLtt.clampAmount(Number(normalized));
+}
+
+function formatInputValue(num) {
+  if (!num) return '';
+  return num.toLocaleString('en-CA', { maximumFractionDigits: 2 });
+}
+
+const priceInput = el('priceInput');
+const assessmentInput = el('assessmentInput');
+const fthbCheck = el('fthb');
+const newBuildCheck = el('newBuild');
+const qcAssessWrap = el('qcAssessWrap');
+const newBuildWrap = el('newBuildWrap');
+const jurButtons = [...document.querySelectorAll('#jurisdictionGroup [data-jurisdiction]')];
+const presetButtons = [...document.querySelectorAll('#presetRow [data-price]')];
+
+function syncInputsFromState() {
+  for (const btn of jurButtons) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.jurisdiction === state.jurisdiction));
+  }
+  if (document.activeElement !== priceInput) {
+    priceInput.value = formatInputValue(state.price);
+  }
+  if (document.activeElement !== assessmentInput) {
+    assessmentInput.value = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+  }
+  for (const btn of presetButtons) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.price) === state.price));
+  }
+  fthbCheck.checked = state.isFthb;
+  newBuildCheck.checked = state.isNewBuild;
+  const isQc = state.jurisdiction === 'qc' || state.jurisdiction === 'qc-montreal';
+  const isBc = state.jurisdiction === 'bc';
+  qcAssessWrap.hidden = !isQc;
+  newBuildWrap.hidden = !isBc;
+}
+
+function sectionTitleKey(id) {
+  switch (id) {
+    case 'on-provincial': return 'secOnProv';
+    case 'to-municipal': return 'secToMuni';
+    case 'bc-ptt': return 'secBcPtt';
+    case 'qc-montreal': return 'secQcMontreal';
+    case 'qc-standard': return 'secQcStandard';
+    default: return 'breakdownTitle';
+  }
+}
+
+function jurisdictionName(id, t) {
+  switch (id) {
+    case 'on-toronto': return t.jurOnToronto;
+    case 'on': return t.jurOn;
+    case 'bc': return t.jurBc;
+    case 'qc-montreal': return t.jurQcMontreal;
+    case 'qc': return t.jurQc;
+    default: return id;
+  }
+}
+
+function buildScenarioUrl() {
+  if (location.protocol === 'file:') return '';
+  const base = location.origin + location.pathname;
+  const params = new URLSearchParams();
+  params.set('j', state.jurisdiction);
+  params.set('p', String(state.price));
+  if (state.assessmentBase > 0 && (state.jurisdiction === 'qc' || state.jurisdiction === 'qc-montreal')) {
+    params.set('a', String(state.assessmentBase));
+  }
+  if (state.isFthb) params.set('fthb', '1');
+  if (state.isNewBuild && state.jurisdiction === 'bc') params.set('new', '1');
+  return base + '#' + params.toString();
+}
+
+function renderCalculation() {
+  const code = currentLang();
+  const t = messages[code];
+  const res = CaLtt.calculateTax(state);
+
+  const isQcCredit = res.province === 'QC' && res.rebate > 0;
+  el('resultLabel').textContent = isQcCredit ? t.resultMunicipalLabel : t.resultNetLabel;
+  el('netTax').textContent = fmtMoneyAuto(isQcCredit ? res.dueAtClosing : res.netTax, code);
+
+  const meta = el('resultMeta');
+  meta.replaceChildren();
+  const rateSpan = document.createElement('span');
+  const effRate = (res.taxBase > 0 ? ((isQcCredit ? res.dueAtClosing : res.netTax) / res.taxBase) * 100 : 0).toFixed(2);
+  rateSpan.textContent = tpl(t.effectiveRate, { rate: code === 'fr' ? effRate.replace('.', ',') : effRate });
+  const grossSpan = document.createElement('span');
+  grossSpan.textContent = tpl(t.grossLabel, { amount: fmtMoneyAuto(res.grossTax, code) });
+  meta.append(rateSpan, grossSpan);
+
+  if (res.rebate > 0) {
+    const rebSpan = document.createElement('span');
+    rebSpan.className = 'rebate-chip';
+    rebSpan.textContent = tpl(isQcCredit ? t.creditLabel : t.rebateLabel, { amount: fmtMoneyAuto(res.rebate, code) });
+    meta.append(rebSpan);
+  }
+
+  const subSplit = el('subSplit');
+  if (res.jurisdiction === 'on-toronto') {
+    subSplit.hidden = false;
+    subSplit.textContent = tpl(t.torontoSplit, {
+      prov: fmtMoneyAuto(res.provincial.net, code),
+      muni: fmtMoneyAuto(res.municipal.net, code)
+    });
+  } else if (isQcCredit) {
+    subSplit.hidden = false;
+    subSplit.textContent = tpl(t.netAfterCredit, { amount: fmtMoneyAuto(res.netTax, code) });
+  } else {
+    subSplit.hidden = true;
+    subSplit.textContent = '';
+  }
+
+  const body = el('breakdownBody');
+  body.replaceChildren();
+  for (const sec of res.sections) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ledger-section';
+    const title = document.createElement('div');
+    title.className = 'ledger-title';
+    title.textContent = t[sectionTitleKey(sec.id)];
+    wrap.append(title);
+
+    const table = document.createElement('table');
+    table.className = 'ledger-table';
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const hKey of ['colTier', 'colRate', 'colTaxable', 'colTax']) {
+      const th = document.createElement('th');
+      th.textContent = t[hKey];
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    table.append(thead);
+
+    const tbody = document.createElement('tbody');
+    if (sec.rows.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.textContent = fmtMoneyAuto(0, code);
+      tr.append(td);
+      tbody.append(tr);
+    } else {
+      for (const row of sec.rows) {
+        const tr = document.createElement('tr');
+        const tdTier = document.createElement('td');
+        if (row.min === 0) {
+          tdTier.textContent = tpl(t.tierUpTo, { max: fmtMoney(row.max, code, 0) });
+        } else if (row.max === Infinity) {
+          tdTier.textContent = tpl(t.tierOver, { min: fmtMoney(row.min, code, 0) });
+        } else {
+          tdTier.textContent = tpl(t.tierRange, { min: fmtMoney(row.min, code, 0), max: fmtMoney(row.max, code, 0) });
+        }
+        const tdRate = document.createElement('td');
+        tdRate.textContent = fmtRate(row.rate, code);
+        const tdTaxable = document.createElement('td');
+        tdTaxable.textContent = fmtMoneyAuto(row.taxable, code);
+        const tdTax = document.createElement('td');
+        tdTax.textContent = fmtMoneyAuto(row.tax, code);
+        tr.append(tdTier, tdRate, tdTaxable, tdTax);
+        tbody.append(tr);
+      }
+    }
+
+    if (sec.rebate > 0) {
+      const trGross = document.createElement('tr');
+      trGross.className = 'summary-row';
+      const tdLabel = document.createElement('td');
+      tdLabel.colSpan = 3;
+      tdLabel.textContent = t.subtotalLine;
+      const tdVal = document.createElement('td');
+      tdVal.textContent = fmtMoneyAuto(sec.gross, code);
+      trGross.append(tdLabel, tdVal);
+      tbody.append(trGross);
+
+      const trReb = document.createElement('tr');
+      trReb.className = 'rebate-row';
+      const tdRebL = document.createElement('td');
+      tdRebL.colSpan = 3;
+      tdRebL.textContent = isQcCredit ? t.creditLine : t.rebateLine;
+      const tdRebV = document.createElement('td');
+      tdRebV.textContent = '−' + fmtMoneyAuto(sec.rebate, code);
+      trReb.append(tdRebL, tdRebV);
+      tbody.append(trReb);
+    }
+
+    const trNet = document.createElement('tr');
+    trNet.className = 'summary-row';
+    const tdNetL = document.createElement('td');
+    tdNetL.colSpan = 3;
+    tdNetL.textContent = t.netLine;
+    const tdNetV = document.createElement('td');
+    tdNetV.textContent = fmtMoneyAuto(sec.net, code);
+    trNet.append(tdNetL, tdNetV);
+    tbody.append(trNet);
+
+    table.append(tbody);
+    wrap.append(table);
+    body.append(wrap);
+  }
+
+  const noteEl = el('ruleNote');
+  if (state.jurisdiction === 'on-toronto') noteEl.textContent = t.noteOnToronto;
+  else if (state.jurisdiction === 'on') noteEl.textContent = t.noteOn;
+  else if (state.jurisdiction === 'bc') {
+    if (res.bothSelected) {
+      noteEl.textContent = tpl(t.noteBcBoth, { amount: fmtMoneyAuto(res.rebate, code) });
+    } else if (state.isNewBuild) {
+      noteEl.textContent = t.noteBcNewBuild;
+    } else if (state.isFthb) {
+      noteEl.textContent = t.noteBcFthb;
+    } else {
+      noteEl.textContent = t.noteBcStandard;
+    }
+  } else if (state.jurisdiction === 'qc-montreal') {
+    noteEl.textContent = t.noteQcMontreal;
+  } else {
+    noteEl.textContent = t.noteQcStandard;
+  }
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) metaDesc.setAttribute('content', t.metaDescription);
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'ca-land-transfer', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  syncInputsFromState();
+  renderCalculation();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(langStorageKey, choice);
+    else localStorage.removeItem(langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+
+for (const btn of jurButtons) {
+  btn.addEventListener('click', () => {
+    state = sanitizeState({ ...state, jurisdiction: btn.dataset.jurisdiction });
+    persistState();
+    syncInputsFromState();
+    renderCalculation();
+  });
+}
+
+for (const btn of presetButtons) {
+  btn.addEventListener('click', () => {
+    state = sanitizeState({ ...state, price: Number(btn.dataset.price) });
+    persistState();
+    syncInputsFromState();
+    renderCalculation();
+  });
+}
+
+priceInput.addEventListener('input', () => {
+  state = sanitizeState({ ...state, price: parseMoneyInput(priceInput.value) });
+  persistState();
+  for (const btn of presetButtons) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.price) === state.price));
+  }
+  renderCalculation();
+});
+
+priceInput.addEventListener('blur', () => {
+  priceInput.value = formatInputValue(state.price);
+});
+
+assessmentInput.addEventListener('input', () => {
+  state = sanitizeState({ ...state, assessmentBase: parseMoneyInput(assessmentInput.value) });
+  persistState();
+  renderCalculation();
+});
+
+assessmentInput.addEventListener('blur', () => {
+  assessmentInput.value = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+});
+
+fthbCheck.addEventListener('change', () => {
+  state = sanitizeState({ ...state, isFthb: fthbCheck.checked });
+  persistState();
+  renderCalculation();
+});
+
+newBuildCheck.addEventListener('change', () => {
+  state = sanitizeState({ ...state, isNewBuild: newBuildCheck.checked });
+  persistState();
+  renderCalculation();
+});
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+el('shareBtn').addEventListener('click', async () => {
+  const code = currentLang();
+  const t = messages[code];
+  const res = CaLtt.calculateTax(state);
+  const url = buildScenarioUrl();
+  const lines = [
+    `${t.appTitle} — ${jurisdictionName(state.jurisdiction, t)}`,
+    `${t.priceLabel}: ${fmtMoneyAuto(res.price, code)}`,
+    `${t.subtotalLine}: ${fmtMoneyAuto(res.grossTax, code)}`,
+    res.rebate > 0 ? `${t.rebateLine}: -${fmtMoneyAuto(res.rebate, code)}` : null,
+    `${res.province === 'QC' && res.rebate > 0 ? t.netAfterCredit.replace('{amount}', fmtMoneyAuto(res.netTax, code)) : t.netLine + ': ' + fmtMoneyAuto(res.netTax, code)}`,
+    url || null
+  ].filter(Boolean);
+  const summary = lines.join('\n');
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t.appTitle, text: summary, ...(url ? { url } : {}) });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  const copied = await copyText(summary);
+  showToast(copied ? t.copiedToast : t.shareFailed);
+});
+
+el('copyLinkBtn').addEventListener('click', async () => {
+  const t = messages[currentLang()];
+  const url = buildScenarioUrl() || location.href;
+  const copied = await copyText(url);
+  showToast(copied ? t.linkCopiedToast : t.shareFailed);
+});
+
+el('resetBtn').addEventListener('click', () => {
+  const prev = { ...state };
+  state = { ...DEFAULT_STATE };
+  persistState();
+  syncInputsFromState();
+  renderCalculation();
+  const t = messages[currentLang()];
+  showToast(t.resetToast, {
+    durationMs: 4500,
+    onUndo: () => {
+      state = sanitizeState(prev);
+      persistState();
+      syncInputsFromState();
+      renderCalculation();
+      showToast(messages[currentLang()].restoredToast);
+    }
+  });
+});
+
+el('recoverBtn').addEventListener('click', () => {
+  try {
+    localStorage.removeItem(stateStorageKey);
+    localStorage.removeItem(langStorageKey);
+  } catch {}
+  state = { ...DEFAULT_STATE };
+  choice = undefined;
+  errorBanner.hidden = true;
+  translate();
+});
+
+window.addEventListener('error', () => {
+  if (errorBanner) errorBanner.hidden = false;
+});
+window.addEventListener('unhandledrejection', () => {
+  if (errorBanner) errorBanner.hidden = false;
+});
+
+translate();
+</script>
+</body>
+</html>

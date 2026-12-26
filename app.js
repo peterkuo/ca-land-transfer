@@ -1,0 +1,554 @@
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'ca-land-transfer.language';
+const stateStorageKey = 'ca-land-transfer.state.v1';
+const DEFAULT_STATE = Object.freeze({
+  schemaVersion: 1,
+  jurisdiction: 'on-toronto',
+  price: 750000,
+  assessmentBase: 0,
+  isFthb: false,
+  isNewBuild: false
+});
+
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+const errorBanner = el('errorBanner');
+let toastTimer = 0;
+let undoSnapshot = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove('show');
+  undoBtn.hidden = true;
+  undoSnapshot = null;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  const hasUndo = typeof options.onUndo === 'function';
+  undoSnapshot = hasUndo ? options.onUndo : null;
+  undoBtn.hidden = !hasUndo;
+  const durationMs = options.durationMs ?? (hasUndo ? 4500 : 1800);
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, durationMs);
+}
+
+undoBtn.onclick = () => {
+  const fn = undoSnapshot;
+  hideToast();
+  if (typeof fn === 'function') fn();
+};
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function fmtMoney(amount, lang, decimals = 0) {
+  const locale = lang === 'fr' ? 'fr-CA' : 'en-CA';
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'CAD',
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    }).format(amount);
+  } catch {
+    return '$' + Math.round(amount).toLocaleString('en-CA');
+  }
+}
+
+function fmtMoneyAuto(amount, lang) {
+  const hasCents = Math.abs(amount - Math.round(amount)) >= 0.005;
+  return fmtMoney(amount, lang, hasCents ? 2 : 0);
+}
+
+function fmtRate(rate, lang) {
+  const pct = Number((rate * 100).toFixed(2));
+  return lang === 'fr' ? String(pct).replace('.', ',') + ' %' : pct + '%';
+}
+
+function tpl(str, vars) {
+  return String(str).replace(/\{(\w+)\}/g, (_, k) => (Object.hasOwn(vars, k) ? vars[k] : ''));
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(langStorageKey)); } catch {}
+
+const releaseTag = el('releaseTag');
+if (releaseTag) releaseTag.textContent = RELEASE + ' · Beta';
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function sanitizeState(raw) {
+  const jurValid = CaLtt.JURISDICTIONS.some(j => j.id === raw?.jurisdiction);
+  return {
+    schemaVersion: 1,
+    jurisdiction: jurValid ? raw.jurisdiction : DEFAULT_STATE.jurisdiction,
+    price: CaLtt.clampAmount(raw?.price ?? DEFAULT_STATE.price),
+    assessmentBase: CaLtt.clampAmount(raw?.assessmentBase ?? 0),
+    isFthb: Boolean(raw?.isFthb),
+    isNewBuild: Boolean(raw?.isNewBuild)
+  };
+}
+
+function loadInitialState() {
+  let state = { ...DEFAULT_STATE };
+  try {
+    const saved = localStorage.getItem(stateStorageKey);
+    if (saved) state = sanitizeState(JSON.parse(saved));
+  } catch {
+    state = { ...DEFAULT_STATE };
+  }
+  const hash = location.hash.replace(/^#/, '');
+  if (hash) {
+    const params = new URLSearchParams(hash);
+    if (params.has('j') || params.has('p')) {
+      state = sanitizeState({
+        jurisdiction: params.get('j') || state.jurisdiction,
+        price: params.has('p') ? Number(params.get('p')) : state.price,
+        assessmentBase: params.has('a') ? Number(params.get('a')) : 0,
+        isFthb: params.get('fthb') === '1',
+        isNewBuild: params.get('new') === '1'
+      });
+    }
+  }
+  return state;
+}
+
+let state = loadInitialState();
+
+function persistState() {
+  try {
+    localStorage.setItem(stateStorageKey, JSON.stringify(state));
+  } catch {}
+}
+
+function parseMoneyInput(str) {
+  const cleaned = String(str ?? '').replace(/[^0-9.]/g, '');
+  if (!cleaned) return 0;
+  const parts = cleaned.split('.');
+  const normalized = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : cleaned;
+  return CaLtt.clampAmount(Number(normalized));
+}
+
+function formatInputValue(num) {
+  if (!num) return '';
+  return num.toLocaleString('en-CA', { maximumFractionDigits: 2 });
+}
+
+const priceInput = el('priceInput');
+const assessmentInput = el('assessmentInput');
+const fthbCheck = el('fthb');
+const newBuildCheck = el('newBuild');
+const qcAssessWrap = el('qcAssessWrap');
+const newBuildWrap = el('newBuildWrap');
+const jurButtons = [...document.querySelectorAll('#jurisdictionGroup [data-jurisdiction]')];
+const presetButtons = [...document.querySelectorAll('#presetRow [data-price]')];
+
+function syncInputsFromState() {
+  for (const btn of jurButtons) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.jurisdiction === state.jurisdiction));
+  }
+  if (document.activeElement !== priceInput) {
+    priceInput.value = formatInputValue(state.price);
+  }
+  if (document.activeElement !== assessmentInput) {
+    assessmentInput.value = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+  }
+  for (const btn of presetButtons) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.price) === state.price));
+  }
+  fthbCheck.checked = state.isFthb;
+  newBuildCheck.checked = state.isNewBuild;
+  const isQc = state.jurisdiction === 'qc' || state.jurisdiction === 'qc-montreal';
+  const isBc = state.jurisdiction === 'bc';
+  qcAssessWrap.hidden = !isQc;
+  newBuildWrap.hidden = !isBc;
+}
+
+function sectionTitleKey(id) {
+  switch (id) {
+    case 'on-provincial': return 'secOnProv';
+    case 'to-municipal': return 'secToMuni';
+    case 'bc-ptt': return 'secBcPtt';
+    case 'qc-montreal': return 'secQcMontreal';
+    case 'qc-standard': return 'secQcStandard';
+    default: return 'breakdownTitle';
+  }
+}
+
+function jurisdictionName(id, t) {
+  switch (id) {
+    case 'on-toronto': return t.jurOnToronto;
+    case 'on': return t.jurOn;
+    case 'bc': return t.jurBc;
+    case 'qc-montreal': return t.jurQcMontreal;
+    case 'qc': return t.jurQc;
+    default: return id;
+  }
+}
+
+function buildScenarioUrl() {
+  if (location.protocol === 'file:') return '';
+  const base = location.origin + location.pathname;
+  const params = new URLSearchParams();
+  params.set('j', state.jurisdiction);
+  params.set('p', String(state.price));
+  if (state.assessmentBase > 0 && (state.jurisdiction === 'qc' || state.jurisdiction === 'qc-montreal')) {
+    params.set('a', String(state.assessmentBase));
+  }
+  if (state.isFthb) params.set('fthb', '1');
+  if (state.isNewBuild && state.jurisdiction === 'bc') params.set('new', '1');
+  return base + '#' + params.toString();
+}
+
+function renderCalculation() {
+  const code = currentLang();
+  const t = messages[code];
+  const res = CaLtt.calculateTax(state);
+
+  const isQcCredit = res.province === 'QC' && res.rebate > 0;
+  el('resultLabel').textContent = isQcCredit ? t.resultMunicipalLabel : t.resultNetLabel;
+  el('netTax').textContent = fmtMoneyAuto(isQcCredit ? res.dueAtClosing : res.netTax, code);
+
+  const meta = el('resultMeta');
+  meta.replaceChildren();
+  const rateSpan = document.createElement('span');
+  const effRate = (res.taxBase > 0 ? ((isQcCredit ? res.dueAtClosing : res.netTax) / res.taxBase) * 100 : 0).toFixed(2);
+  rateSpan.textContent = tpl(t.effectiveRate, { rate: code === 'fr' ? effRate.replace('.', ',') : effRate });
+  const grossSpan = document.createElement('span');
+  grossSpan.textContent = tpl(t.grossLabel, { amount: fmtMoneyAuto(res.grossTax, code) });
+  meta.append(rateSpan, grossSpan);
+
+  if (res.rebate > 0) {
+    const rebSpan = document.createElement('span');
+    rebSpan.className = 'rebate-chip';
+    rebSpan.textContent = tpl(isQcCredit ? t.creditLabel : t.rebateLabel, { amount: fmtMoneyAuto(res.rebate, code) });
+    meta.append(rebSpan);
+  }
+
+  const subSplit = el('subSplit');
+  if (res.jurisdiction === 'on-toronto') {
+    subSplit.hidden = false;
+    subSplit.textContent = tpl(t.torontoSplit, {
+      prov: fmtMoneyAuto(res.provincial.net, code),
+      muni: fmtMoneyAuto(res.municipal.net, code)
+    });
+  } else if (isQcCredit) {
+    subSplit.hidden = false;
+    subSplit.textContent = tpl(t.netAfterCredit, { amount: fmtMoneyAuto(res.netTax, code) });
+  } else {
+    subSplit.hidden = true;
+    subSplit.textContent = '';
+  }
+
+  const body = el('breakdownBody');
+  body.replaceChildren();
+  for (const sec of res.sections) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ledger-section';
+    const title = document.createElement('div');
+    title.className = 'ledger-title';
+    title.textContent = t[sectionTitleKey(sec.id)];
+    wrap.append(title);
+
+    const table = document.createElement('table');
+    table.className = 'ledger-table';
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    for (const hKey of ['colTier', 'colRate', 'colTaxable', 'colTax']) {
+      const th = document.createElement('th');
+      th.textContent = t[hKey];
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    table.append(thead);
+
+    const tbody = document.createElement('tbody');
+    if (sec.rows.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.textContent = fmtMoneyAuto(0, code);
+      tr.append(td);
+      tbody.append(tr);
+    } else {
+      for (const row of sec.rows) {
+        const tr = document.createElement('tr');
+        const tdTier = document.createElement('td');
+        if (row.min === 0) {
+          tdTier.textContent = tpl(t.tierUpTo, { max: fmtMoney(row.max, code, 0) });
+        } else if (row.max === Infinity) {
+          tdTier.textContent = tpl(t.tierOver, { min: fmtMoney(row.min, code, 0) });
+        } else {
+          tdTier.textContent = tpl(t.tierRange, { min: fmtMoney(row.min, code, 0), max: fmtMoney(row.max, code, 0) });
+        }
+        const tdRate = document.createElement('td');
+        tdRate.textContent = fmtRate(row.rate, code);
+        const tdTaxable = document.createElement('td');
+        tdTaxable.textContent = fmtMoneyAuto(row.taxable, code);
+        const tdTax = document.createElement('td');
+        tdTax.textContent = fmtMoneyAuto(row.tax, code);
+        tr.append(tdTier, tdRate, tdTaxable, tdTax);
+        tbody.append(tr);
+      }
+    }
+
+    if (sec.rebate > 0) {
+      const trGross = document.createElement('tr');
+      trGross.className = 'summary-row';
+      const tdLabel = document.createElement('td');
+      tdLabel.colSpan = 3;
+      tdLabel.textContent = t.subtotalLine;
+      const tdVal = document.createElement('td');
+      tdVal.textContent = fmtMoneyAuto(sec.gross, code);
+      trGross.append(tdLabel, tdVal);
+      tbody.append(trGross);
+
+      const trReb = document.createElement('tr');
+      trReb.className = 'rebate-row';
+      const tdRebL = document.createElement('td');
+      tdRebL.colSpan = 3;
+      tdRebL.textContent = isQcCredit ? t.creditLine : t.rebateLine;
+      const tdRebV = document.createElement('td');
+      tdRebV.textContent = '−' + fmtMoneyAuto(sec.rebate, code);
+      trReb.append(tdRebL, tdRebV);
+      tbody.append(trReb);
+    }
+
+    const trNet = document.createElement('tr');
+    trNet.className = 'summary-row';
+    const tdNetL = document.createElement('td');
+    tdNetL.colSpan = 3;
+    tdNetL.textContent = t.netLine;
+    const tdNetV = document.createElement('td');
+    tdNetV.textContent = fmtMoneyAuto(sec.net, code);
+    trNet.append(tdNetL, tdNetV);
+    tbody.append(trNet);
+
+    table.append(tbody);
+    wrap.append(table);
+    body.append(wrap);
+  }
+
+  const noteEl = el('ruleNote');
+  if (state.jurisdiction === 'on-toronto') noteEl.textContent = t.noteOnToronto;
+  else if (state.jurisdiction === 'on') noteEl.textContent = t.noteOn;
+  else if (state.jurisdiction === 'bc') {
+    if (res.bothSelected) {
+      noteEl.textContent = tpl(t.noteBcBoth, { amount: fmtMoneyAuto(res.rebate, code) });
+    } else if (state.isNewBuild) {
+      noteEl.textContent = t.noteBcNewBuild;
+    } else if (state.isFthb) {
+      noteEl.textContent = t.noteBcFthb;
+    } else {
+      noteEl.textContent = t.noteBcStandard;
+    }
+  } else if (state.jurisdiction === 'qc-montreal') {
+    noteEl.textContent = t.noteQcMontreal;
+  } else {
+    noteEl.textContent = t.noteQcStandard;
+  }
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) metaDesc.setAttribute('content', t.metaDescription);
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'ca-land-transfer', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  syncInputsFromState();
+  renderCalculation();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(langStorageKey, choice);
+    else localStorage.removeItem(langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+el('help').onclick = () => dialog.showModal();
+
+for (const btn of jurButtons) {
+  btn.addEventListener('click', () => {
+    state = sanitizeState({ ...state, jurisdiction: btn.dataset.jurisdiction });
+    persistState();
+    syncInputsFromState();
+    renderCalculation();
+  });
+}
+
+for (const btn of presetButtons) {
+  btn.addEventListener('click', () => {
+    state = sanitizeState({ ...state, price: Number(btn.dataset.price) });
+    persistState();
+    syncInputsFromState();
+    renderCalculation();
+  });
+}
+
+priceInput.addEventListener('input', () => {
+  state = sanitizeState({ ...state, price: parseMoneyInput(priceInput.value) });
+  persistState();
+  for (const btn of presetButtons) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.price) === state.price));
+  }
+  renderCalculation();
+});
+
+priceInput.addEventListener('blur', () => {
+  priceInput.value = formatInputValue(state.price);
+});
+
+assessmentInput.addEventListener('input', () => {
+  state = sanitizeState({ ...state, assessmentBase: parseMoneyInput(assessmentInput.value) });
+  persistState();
+  renderCalculation();
+});
+
+assessmentInput.addEventListener('blur', () => {
+  assessmentInput.value = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+});
+
+fthbCheck.addEventListener('change', () => {
+  state = sanitizeState({ ...state, isFthb: fthbCheck.checked });
+  persistState();
+  renderCalculation();
+});
+
+newBuildCheck.addEventListener('change', () => {
+  state = sanitizeState({ ...state, isNewBuild: newBuildCheck.checked });
+  persistState();
+  renderCalculation();
+});
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+el('shareBtn').addEventListener('click', async () => {
+  const code = currentLang();
+  const t = messages[code];
+  const res = CaLtt.calculateTax(state);
+  const url = buildScenarioUrl();
+  const lines = [
+    `${t.appTitle} — ${jurisdictionName(state.jurisdiction, t)}`,
+    `${t.priceLabel}: ${fmtMoneyAuto(res.price, code)}`,
+    `${t.subtotalLine}: ${fmtMoneyAuto(res.grossTax, code)}`,
+    res.rebate > 0 ? `${t.rebateLine}: -${fmtMoneyAuto(res.rebate, code)}` : null,
+    `${res.province === 'QC' && res.rebate > 0 ? t.netAfterCredit.replace('{amount}', fmtMoneyAuto(res.netTax, code)) : t.netLine + ': ' + fmtMoneyAuto(res.netTax, code)}`,
+    url || null
+  ].filter(Boolean);
+  const summary = lines.join('\n');
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: t.appTitle, text: summary, ...(url ? { url } : {}) });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  const copied = await copyText(summary);
+  showToast(copied ? t.copiedToast : t.shareFailed);
+});
+
+el('copyLinkBtn').addEventListener('click', async () => {
+  const t = messages[currentLang()];
+  const url = buildScenarioUrl() || location.href;
+  const copied = await copyText(url);
+  showToast(copied ? t.linkCopiedToast : t.shareFailed);
+});
+
+el('resetBtn').addEventListener('click', () => {
+  const prev = { ...state };
+  state = { ...DEFAULT_STATE };
+  persistState();
+  syncInputsFromState();
+  renderCalculation();
+  const t = messages[currentLang()];
+  showToast(t.resetToast, {
+    durationMs: 4500,
+    onUndo: () => {
+      state = sanitizeState(prev);
+      persistState();
+      syncInputsFromState();
+      renderCalculation();
+      showToast(messages[currentLang()].restoredToast);
+    }
+  });
+});
+
+el('recoverBtn').addEventListener('click', () => {
+  try {
+    localStorage.removeItem(stateStorageKey);
+    localStorage.removeItem(langStorageKey);
+  } catch {}
+  state = { ...DEFAULT_STATE };
+  choice = undefined;
+  errorBanner.hidden = true;
+  translate();
+});
+
+window.addEventListener('error', () => {
+  if (errorBanner) errorBanner.hidden = false;
+});
+window.addEventListener('unhandledrejection', () => {
+  if (errorBanner) errorBanner.hidden = false;
+});
+
+translate();
