@@ -563,6 +563,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   transition: opacity 0.18s ease;
 }
 
+#toast:not(.show):not(:popover-open) { display: none; }
 #toast:popover-open, #toast.show { opacity: 1; }
 #toast button {
   pointer-events: auto;
@@ -733,7 +734,7 @@ SOFTWARE.</pre></details>
     <button id="undoBtn" type="button" hidden data-text="undoBtn">Undo</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';

@@ -549,6 +549,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   transition: opacity 0.18s ease;
 }
 
+#toast:not(.show):not(:popover-open) { display: none; }
 #toast:popover-open, #toast.show { opacity: 1; }
 #toast button {
   pointer-events: auto;
