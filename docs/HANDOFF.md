@@ -52,3 +52,43 @@
 ## Wave 3 CSS 回補（v002，2026-12-27）
 - 補齊 `#toast:not(.show):not(:popover-open) { display: none; }` 防護（R154），升版 `v001 -> v002` 並重建 `offline.html`。
 - 驗證：`node --test tools/verify.mjs` 22/22 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 PASS。
+
+- 2026-12-29 v003 本機候選修正 CA-LAND-TRANSFER-P1-001 快捷鍵縮寫和手動輸入相差百萬倍 / CA-LAND-TRANSFER-P3-001 說明缺少作品目錄入口。原例、恢復、離線與工具檢查見 T3 wave2 回條。未提交、未發布，待獨立複驗。
+
+- T3 phase9 v003，本機靜態修正 css-top-gap-double-safe-area、missing-data-region。網頁與離線測試見 phase9/T3/ca-land-transfer.json。LAW_META 與複核提示待查證，未找到原有 reviewDue，未推定日期或更動公式。未提交或發布，待獨立複驗。
+
+## A 軌 `calculator-kit` 同位取代完成（v003，2027-01-01）
+
+- **執行者**：`batch-4-ca-land-transfer`（R162 自動交付，鎖已確認）
+- **基準快照**：
+  - `origin/main`：`530d5b2330e8f8843bac3513458d05e485e1d000`（`v002`）
+  - Local `HEAD`：`9120cb86bce6c35f9c6eed54fc0257b1cfc8a897`（`v002` + R0 LAW-SPEC backfill）
+  - 保留既有未提交 T3 修正：`data-region="CA"`、`#moreApps` R110（`index.html` + `tools/history.mjs` + `tools/verify.mjs`）、`--top-gap: 12px` 手機 CSS、`version.js` `v003`、`docs/REVIEW.md`；取代 `app.js` 末尾原本有缺陷之未提交校驗 IIFE 為原生 `engine.evaluate` 嚴格拒算撤回。
+- **R0 法規補齊（不閹割功能）**：
+  - 發現 `9120cb8` 回填之 `docs/LAW-SPEC.md` 僅列 ON / Toronto / BC FTHB，漏列既有已實作賣點。已依官方來源補齊至 **5 權威來源 / 10 筆獨立手算 Spot Checks**：Toronto 2026-04-01 豪宅級距 (S3)、BC Newly Built Home Exemption $1.1M–$1.15M 非疊加 (S4)、Quebec 2026 指數化基準／Montréal 7 級距／評稅基數／Revenu Québec $5,875 可退稅抵減 (S5)。`reviewDue` 維持 `2027-01-15`（不因換代順延）。
+
+### Parity Matrix（零功能閹割）
+| 既有功能 / 賣點 | 狀態 | 備註 |
+| --- | --- | --- |
+| 5 大轄區（Toronto 雙重 LTT / ON / BC / Montréal / QC） | `preserved` | 完整承接於 `descriptor.json` 並由 `calc-kit.js` 單引擎 BigInt 驅動 |
+| Toronto 2026-04-01 豪宅級距（4.40%–8.60%） | `preserved` | 經 S3 查證並納入 Oracle |
+| BC FTHB ($835k–$860k) 與新屋 ($1.1M–$1.15M) 非疊加擇優 | `preserved` | 經 S2/S4 查證並納入 R230 邊界探針 |
+| QC 2026 歡迎稅、Montréal 7 級距、評稅基數、30 天帳單與 $5,875 抵減分離 | `preserved` | 經 S5 查證並保留 UI 分離呈現 |
+| 逐段累進級距明細表（Ledger Table） | `improved` | 直接讀取 `p05Tiers.breakdown`（零雙引擎重複公式） |
+| 浮點 HALF_UP 精確性（R-8 / R-95 / R-1158） | `corrected` | 修正舊版 IEEE-754 少算 1 cent Bug，永久入帳 `oracles/index.json` |
+| 非法/負值/超上限/錯千分位輸入拒算與撤回 | `corrected` | 取代舊版靜默歸零與未完成 IIFE；隱藏空標題與空 `#ruleNote`、停用 Share/Copy |
+| `LAW_META` + `reviewDue` 低調黃條提醒（R130/R196） | `improved` | `tax.js` 靜態導出對齊 `descriptor.json`，2027-01-15 後自動提醒並開放試算 |
+| `R110 #moreApps` 於「？」底部 | `improved` | 補齊前次評審團 2.0 唯一紅燈扣分項 |
+| 手機 `390×844` `<header>` 緊湊度 | `improved` | 高度自 `76px` 瘦身至 **`44px`** |
+| `ca-land-transfer.state.v1` / `.language` / `#fragment` 續用 | `preserved` | 原鍵無損續用，並通過雙向遷移回退演練 |
+| EN / FR 雙語 + Undo Reset + 離線單檔 `offline.html` + 雙緩存 SW | `preserved` | `sw.js` 納入 `calc-kit.js` / `calc-descriptor.js`；`offline.html` 重建一致 |
+
+### 驗收結果（全綠）
+- **R0 Gate**：`check-law-spec.mjs ca-land-transfer --require-r0-verified` → PASS（5 URLs / 10 spot checks / 3 gate logs）
+- **三方對拍**：2,009 組（1,200 固定種子隨機 + 邊界掃描 + 22 獨立 Oracle）→ `matched: 2006`, `legacyBugsFixed: 3`（R-8/R-95/R-1158）, `regressions: 0`, `bothWrong: 0`, `unresolved: 0`, `invariants: 6027/6027 PASS`
+- **突變測試**：M01–M13 全攔截 + 動態 `M14-boundary` 攔截（`mutation-test.mjs` 內建 M14 寫死 `inverses` 已另投提案）
+- **遷移與回退演練**：`rollbackDrill: ok`, `corruptV2Status: corrupt-v2-preserved`, `badV1Status: validation-failed-preserved`, `legacyV1KeyCompat: true`
+- **單庫驗收**：`node --test tools/verify.mjs` **23/23 PASS**
+- **總體檢**：`verify-calc-app.mjs ca-land-transfer --require-law-spec --smoke` → **PASS**（22 Oracles / 8 R230 probes / `stability-lint --strict` **0 error, 0 warn** / `stability-smoke` **8/8 gates**）
+- **雙端截圖與自評（評審團 2.1）**：**95 / 100（0 P0 / 0 P1）**——桌機 `1280×800` 與手機 `390×844` `<header>` 皆 **44px**、0 溢位、0 小鈕、0 `hidViol`、0 console/page error；QC Montréal 首購、負數拒算撤回與恢復、FR 雙語彈窗、`file://offline.html`、`#j=bc&p=1125000&new=1` 全部實測通過。
+- **後續提醒**：`LAW_META.reviewDue` 為 `2027-01-15`（距 2027-01-01 僅 14 天，屆時請依官方 2027 稅率與魁北克新年度指數核對更新）。

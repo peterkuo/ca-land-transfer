@@ -39,11 +39,13 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
-  const stripped = html.replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
+  assert.equal(html.split("<a id=\"moreApps\" href=\"https://peterkuo.github.io/webApps/\" target=\"_blank\" rel=\"noopener noreferrer\">Web Apps ↗</a>").length, 2);
+  const stripped = html.replace("<a id=\"moreApps\" href=\"https://peterkuo.github.io/webApps/\" target=\"_blank\" rel=\"noopener noreferrer\">Web Apps ↗</a>", '').replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=ca-land-transfer&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
   assert.match(read('index.html'), /href="\.\/offline\.html" download=/);
+  assert.ok(html.includes('CalculatorKit') && html.includes('CalculatorDescriptor'));
 });
 
 test('keyboard shortcuts trigger the download link', () => {
@@ -385,9 +387,46 @@ test('Quebec 2026 indexed brackets, Montreal schedule, assessment base & 2026 FT
 });
 
 test('Clamps invalid or extreme amounts safely', () => {
-  const zero = calculateTax({ jurisdiction: 'on-toronto', price: -500 });
-  assert.equal(zero.netTax, 0);
+  // Calculator-kit strict rejection (corrected from silent clamping to 0)
+  const neg = calculateTax({ jurisdiction: 'on-toronto', price: -500 });
+  assert.equal(neg.ok, false);
+  assert.equal(neg.netTax, null);
+  assert.equal(neg.errorField, 'price');
   const bad = calculateTax({ jurisdiction: 'invalid', price: NaN });
-  assert.equal(bad.jurisdiction, 'on-toronto');
-  assert.equal(bad.netTax, 0);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.netTax, null);
+  const badGroup = calculateTax({ jurisdiction: 'on', price: '750,00' });
+  assert.equal(badGroup.ok, false);
+  assert.equal(badGroup.netTax, null);
+  const overMax = calculateTax({ jurisdiction: 'bc', price: '100000000.01' });
+  assert.equal(overMax.ok, false);
+  assert.equal(overMax.netTax, null);
+});
+
+test('calculator-kit single-engine parity, float-bug regressions and storage rollback', () => {
+  const { LAW_META, evaluateStrict } = require('../tax.js');
+  const desc = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.equal(LAW_META.region, desc.LAW_META.region);
+  assert.equal(LAW_META.taxYear, desc.LAW_META.taxYear);
+  assert.equal(LAW_META.effectiveFrom, desc.LAW_META.effectiveFrom);
+  assert.equal(LAW_META.reviewDue, desc.LAW_META.reviewDue);
+  assert.equal(LAW_META.officialUrl, desc.LAW_META.officialUrl);
+
+  // R-8, R-95, R-1158 exact HALF_UP regressions (1 cent fixed vs legacy IEEE-754 float)
+  assert.equal(calculateTax({ jurisdiction: 'qc', price: '2986367.00', assessmentBase: '1194919.58' }).netTax, 42906.01);
+  assert.equal(calculateTax({ jurisdiction: 'on-toronto', price: '27020668.20' }).netTax, 2505744.18);
+  assert.equal(calculateTax({ jurisdiction: 'bc', price: '5895860.30', isFthb: true, isNewBuild: true }).netTax, 212793.02);
+
+  // Stale year ruleset boundary (2027-01-01 must NOT silently apply 2026 parameters)
+  assert.equal(evaluateStrict({ jurisdiction: 'on-toronto', price: '750000' }, { evaluationDate: '2026-12-31' }).actionsAllowed, true);
+  assert.equal(evaluateStrict({ jurisdiction: 'on-toronto', price: '750000' }, { evaluationDate: '2027-01-01' }).actionsAllowed, false);
+
+  // Service worker caches single-engine classic scripts
+  const sw = read('sw.js');
+  assert.ok(sw.includes("'./calc-kit.js'"));
+  assert.ok(sw.includes("'./calc-descriptor.js'"));
+
+  // Existing v1 storage key preserved without lossy rename
+  assert.ok(read('app.js').includes("const stateStorageKey = 'ca-land-transfer.state.v1';"));
+  assert.ok(read('app.js').includes("const langStorageKey = 'ca-land-transfer.language';"));
 });

@@ -18,6 +18,7 @@ const toast = el('toast');
 const toastText = el('toastText');
 const undoBtn = el('undoBtn');
 const errorBanner = el('errorBanner');
+const reviewNoticeBanner = el('reviewNoticeBanner');
 let toastTimer = 0;
 let undoSnapshot = null;
 
@@ -131,46 +132,53 @@ function loadInitialState() {
 
 let state = loadInitialState();
 
+function formatInputValue(num) {
+  if (!num && num !== 0) return '';
+  if (num === 0) return '0';
+  return num.toLocaleString('en-CA', { maximumFractionDigits: 2 });
+}
+
+let priceDraft = formatInputValue(state.price);
+let assessDraft = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+
 function persistState() {
   try {
     localStorage.setItem(stateStorageKey, JSON.stringify(state));
   } catch {}
 }
 
-function parseMoneyInput(str) {
-  const cleaned = String(str ?? '').replace(/[^0-9.]/g, '');
-  if (!cleaned) return 0;
-  const parts = cleaned.split('.');
-  const normalized = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : cleaned;
-  return CaLtt.clampAmount(Number(normalized));
-}
-
-function formatInputValue(num) {
-  if (!num) return '';
-  return num.toLocaleString('en-CA', { maximumFractionDigits: 2 });
-}
-
 const priceInput = el('priceInput');
 const assessmentInput = el('assessmentInput');
+const priceError = el('priceError');
+const assessError = el('assessError');
+const retractedNotice = el('retractedNotice');
 const fthbCheck = el('fthb');
 const newBuildCheck = el('newBuild');
 const qcAssessWrap = el('qcAssessWrap');
 const newBuildWrap = el('newBuildWrap');
+const shareBtn = el('shareBtn');
+const copyLinkBtn = el('copyLinkBtn');
 const jurButtons = [...document.querySelectorAll('#jurisdictionGroup [data-jurisdiction]')];
 const presetButtons = [...document.querySelectorAll('#presetRow [data-price]')];
 
-function syncInputsFromState() {
+function syncInputsFromState({ forceDrafts = false } = {}) {
   for (const btn of jurButtons) {
     btn.setAttribute('aria-pressed', String(btn.dataset.jurisdiction === state.jurisdiction));
   }
-  if (document.activeElement !== priceInput) {
-    priceInput.value = formatInputValue(state.price);
+  if (forceDrafts) {
+    priceDraft = formatInputValue(state.price);
+    assessDraft = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
   }
-  if (document.activeElement !== assessmentInput) {
-    assessmentInput.value = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+  if (document.activeElement !== priceInput || forceDrafts) {
+    priceInput.value = priceDraft;
   }
+  if (document.activeElement !== assessmentInput || forceDrafts) {
+    assessmentInput.value = assessDraft;
+  }
+  const priceParsed = CaLtt.parseAmountInput(priceDraft, { required: true });
   for (const btn of presetButtons) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.price) === state.price));
+    const active = priceParsed.status === 'ok' && Number(btn.dataset.price) === priceParsed.major;
+    btn.setAttribute('aria-pressed', String(active));
   }
   fthbCheck.checked = state.isFthb;
   newBuildCheck.checked = state.isNewBuild;
@@ -216,10 +224,75 @@ function buildScenarioUrl() {
   return base + '#' + params.toString();
 }
 
+function retractOutputs(t, errField) {
+  const isPriceErr = errField !== 'assessmentBase';
+  priceInput.setAttribute('aria-invalid', String(isPriceErr));
+  assessmentInput.setAttribute('aria-invalid', String(errField === 'assessmentBase'));
+  priceError.hidden = !isPriceErr;
+  priceError.textContent = isPriceErr ? t.invalidPrice : '';
+  assessError.hidden = errField !== 'assessmentBase';
+  assessError.textContent = errField === 'assessmentBase' ? t.invalidAssessment : '';
+
+  el('resultLabel').textContent = t.resultNetLabel;
+  el('netTax').textContent = '—';
+  retractedNotice.hidden = false;
+  retractedNotice.textContent = t.resultUnavailable;
+  el('resultMeta').replaceChildren();
+  const subSplit = el('subSplit');
+  subSplit.hidden = true;
+  subSplit.textContent = '';
+  el('breakdownBody').replaceChildren();
+  const breakdownBlock = el('breakdownBlock');
+  if (breakdownBlock) breakdownBlock.hidden = true;
+  el('ruleNote').textContent = '';
+  shareBtn.disabled = true;
+  copyLinkBtn.disabled = true;
+}
+
 function renderCalculation() {
   const code = currentLang();
   const t = messages[code];
-  const res = CaLtt.calculateTax(state);
+  const isQc = state.jurisdiction === 'qc' || state.jurisdiction === 'qc-montreal';
+  const effectiveAssess = isQc ? (assessDraft.trim() === '' ? '0' : assessDraft) : '0';
+
+  const priceCheck = CaLtt.parseAmountInput(priceDraft, { required: true });
+  if (priceCheck.status !== 'ok') {
+    retractOutputs(t, 'price');
+    return;
+  }
+  if (isQc) {
+    const assessCheck = CaLtt.parseAmountInput(effectiveAssess, { required: false });
+    if (assessCheck.status !== 'ok') {
+      retractOutputs(t, 'assessmentBase');
+      return;
+    }
+  }
+
+  const res = CaLtt.calculateTax({
+    jurisdiction: state.jurisdiction,
+    price: priceDraft,
+    assessmentBase: effectiveAssess,
+    isFthb: state.isFthb,
+    isNewBuild: state.isNewBuild
+  });
+
+  if (!res.ok) {
+    retractOutputs(t, res.errorField);
+    return;
+  }
+
+  priceInput.setAttribute('aria-invalid', 'false');
+  assessmentInput.setAttribute('aria-invalid', 'false');
+  priceError.hidden = true;
+  priceError.textContent = '';
+  assessError.hidden = true;
+  assessError.textContent = '';
+  retractedNotice.hidden = true;
+  retractedNotice.textContent = '';
+  shareBtn.disabled = false;
+  copyLinkBtn.disabled = false;
+  const breakdownBlock = el('breakdownBlock');
+  if (breakdownBlock) breakdownBlock.hidden = false;
 
   const isQcCredit = res.province === 'QC' && res.rebate > 0;
   el('resultLabel').textContent = isQcCredit ? t.resultMunicipalLabel : t.resultNetLabel;
@@ -383,6 +456,12 @@ function translate() {
     const params = new URLSearchParams({ app: 'ca-land-transfer', v: ver, lang: code });
     fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
   }
+  if (reviewNoticeBanner && CaLtt.LAW_META?.reviewDue) {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const overdue = todayIso > CaLtt.LAW_META.reviewDue;
+    reviewNoticeBanner.hidden = !overdue;
+    reviewNoticeBanner.textContent = overdue ? tpl(t.reviewDueBanner, { date: CaLtt.LAW_META.reviewDue }) : '';
+  }
   syncInputsFromState();
   renderCalculation();
 }
@@ -416,33 +495,52 @@ for (const btn of jurButtons) {
 for (const btn of presetButtons) {
   btn.addEventListener('click', () => {
     state = sanitizeState({ ...state, price: Number(btn.dataset.price) });
+    priceDraft = formatInputValue(state.price);
     persistState();
-    syncInputsFromState();
+    syncInputsFromState({ forceDrafts: false });
+    priceInput.value = priceDraft;
     renderCalculation();
   });
 }
 
 priceInput.addEventListener('input', () => {
-  state = sanitizeState({ ...state, price: parseMoneyInput(priceInput.value) });
-  persistState();
+  priceDraft = priceInput.value;
+  const parsed = CaLtt.parseAmountInput(priceDraft, { required: true });
+  if (parsed.status === 'ok') {
+    state = sanitizeState({ ...state, price: parsed.major });
+    persistState();
+  }
   for (const btn of presetButtons) {
-    btn.setAttribute('aria-pressed', String(Number(btn.dataset.price) === state.price));
+    const active = parsed.status === 'ok' && Number(btn.dataset.price) === parsed.major;
+    btn.setAttribute('aria-pressed', String(active));
   }
   renderCalculation();
 });
 
 priceInput.addEventListener('blur', () => {
-  priceInput.value = formatInputValue(state.price);
+  const parsed = CaLtt.parseAmountInput(priceInput.value, { required: true });
+  if (parsed.status === 'ok') {
+    priceDraft = formatInputValue(parsed.major);
+    priceInput.value = priceDraft;
+  }
 });
 
 assessmentInput.addEventListener('input', () => {
-  state = sanitizeState({ ...state, assessmentBase: parseMoneyInput(assessmentInput.value) });
-  persistState();
+  assessDraft = assessmentInput.value;
+  const parsed = CaLtt.parseAmountInput(assessDraft, { required: false });
+  if (parsed.status === 'ok') {
+    state = sanitizeState({ ...state, assessmentBase: parsed.major });
+    persistState();
+  }
   renderCalculation();
 });
 
 assessmentInput.addEventListener('blur', () => {
-  assessmentInput.value = state.assessmentBase ? formatInputValue(state.assessmentBase) : '';
+  const parsed = CaLtt.parseAmountInput(assessmentInput.value, { required: false });
+  if (parsed.status === 'ok') {
+    assessDraft = parsed.major ? formatInputValue(parsed.major) : '';
+    assessmentInput.value = assessDraft;
+  }
 });
 
 fthbCheck.addEventListener('change', () => {
@@ -483,7 +581,14 @@ async function copyText(text) {
 el('shareBtn').addEventListener('click', async () => {
   const code = currentLang();
   const t = messages[code];
-  const res = CaLtt.calculateTax(state);
+  const res = CaLtt.calculateTax({
+    jurisdiction: state.jurisdiction,
+    price: priceDraft,
+    assessmentBase: (state.jurisdiction === 'qc' || state.jurisdiction === 'qc-montreal') ? assessDraft : '0',
+    isFthb: state.isFthb,
+    isNewBuild: state.isNewBuild
+  });
+  if (!res.ok) return;
   const url = buildScenarioUrl();
   const lines = [
     `${t.appTitle} — ${jurisdictionName(state.jurisdiction, t)}`,
@@ -509,6 +614,7 @@ el('shareBtn').addEventListener('click', async () => {
 
 el('copyLinkBtn').addEventListener('click', async () => {
   const t = messages[currentLang()];
+  if (copyLinkBtn.disabled) return;
   const url = buildScenarioUrl() || location.href;
   const copied = await copyText(url);
   showToast(copied ? t.linkCopiedToast : t.shareFailed);
@@ -518,7 +624,7 @@ el('resetBtn').addEventListener('click', () => {
   const prev = { ...state };
   state = { ...DEFAULT_STATE };
   persistState();
-  syncInputsFromState();
+  syncInputsFromState({ forceDrafts: true });
   renderCalculation();
   const t = messages[currentLang()];
   showToast(t.resetToast, {
@@ -526,7 +632,7 @@ el('resetBtn').addEventListener('click', () => {
     onUndo: () => {
       state = sanitizeState(prev);
       persistState();
-      syncInputsFromState();
+      syncInputsFromState({ forceDrafts: true });
       renderCalculation();
       showToast(messages[currentLang()].restoredToast);
     }
@@ -541,6 +647,7 @@ el('recoverBtn').addEventListener('click', () => {
   state = { ...DEFAULT_STATE };
   choice = undefined;
   errorBanner.hidden = true;
+  syncInputsFromState({ forceDrafts: true });
   translate();
 });
 

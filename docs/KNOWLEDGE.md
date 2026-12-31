@@ -1,6 +1,6 @@
 # ca-land-transfer 專案知識庫
 
-> 最後壓縮日期：2026-12-26
+> 最後壓縮日期：2027-01-01
 > 本檔為 `ca-land-transfer` 專案專屬知識（壓縮後維持 ≤ 150 行）。完整規則見 `../../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
@@ -32,9 +32,13 @@
 ### 關鍵決策（為何這樣做）
 - `2026-12-26`｜獨立純計算模組 `tax.js`｜以 UMD 形式同時支援瀏覽器 `<script defer>`、`offline.html` 內聯與 Node `verify.mjs` 單元測試，確保離線單檔與自動化測試跑完全同一份數學公式。
 - `2026-12-26`｜語系選單收進「？」頂端（R100）｜主頁頂列只留標題＋`CA` 標記＋`v001 · Beta by TaiOne`＋`?`，保護 `390×844` 手機首屏不擠壓。
+- `2027-01-01`｜A 軌同位取代採 `calculator-kit` BigInt 單引擎 + `tax.js` 薄適配層｜所有稅率、級距明細（`p05Tiers.breakdown`）、`LAW_META` 與校驗皆以 `tools/calculator-kit/descriptor.json` 為唯一真實來源（編譯為 `calc-kit.js` / `calc-descriptor.js`），保留既有高分無印 EN/FR 雙語 UI、原儲存鍵 `ca-land-transfer.state.v1` 與 `#fragment` 分享，零功能閹割、零雙引擎漂移。
 
 ### 踩坑與解法（防重踩）
 - `2026-12-26`｜`site.js` 更新重載守衛原本參考示範計數器變數 `count`｜改為 `document.activeElement?.tagName !== 'INPUT'` 並同步調整 `tools/verify.mjs` 測試沙盒，避免使用中強制重載打斷輸入。
+- `2027-01-01`｜三方對拍抓出 3 筆舊版 IEEE-754 浮點 `HALF_UP` 少算 1 cent Bug｜`R-8` (`qc` `$2,986,367.00` → `$42,906.01`)、`R-95` (`on-toronto` `$27,020,668.20` → `$2,505,744.18`)、`R-1158` (`bc` `$5,895,860.30` → `$212,793.02`)；改由 BigInt 整數 cents 計算後全數修正並永久入帳 `tools/oracles/index.json`。
+- `2027-01-01`｜`stability-lint.mjs --strict` 會靜態掃描 `LAW_META = { ... }` 字面量與 `reviewDue` 檢查次數 ≥2｜若只寫 `{ ...DESC.LAW_META }` 會誤報 `law-meta-missing`；解法為在 `tax.js` 顯式列舉欄位（由 `DESC.LAW_META` 取值）並於 `app.js` 實作 `todayIso > CaLtt.LAW_META.reviewDue` 低調黃條提醒，且用 `verify.mjs` 斷言與 `descriptor.json` 零漂移。
+- `2027-01-01`｜R0 回填 `LAW-SPEC.md` 時短少了 BC 新屋免稅與 QC 2026 歡迎稅｜換代時嚴禁以縮小版規格閹割既有賣點，應先查證官方來源補齊 `LAW-SPEC.md`（已擴充至 5 來源 / 10 案例）。
 
 ### 🚫 故意不做／已否決方案（Anti-Patterns）
 - `2026-12-26`｜不於主畫面納入各省外國買家稅（NRST / BC Foreign Buyer Tax）與全魁北克百餘個小市鎮自訂級距｜守住 80/20 主頁極簡，僅於「？」說明明確列出排除範圍。

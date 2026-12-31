@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="CA" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./tax.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -27,11 +29,13 @@
 <body>
   <main>
     <header>
-      <div class="brand-row">
-        <strong data-text="appTitle">Canada Land Transfer Tax</strong>
-        <span class="region-badge" data-text="regionBadge" title="Canada (ON · BC · QC)">CA</span>
+      <div class="brand-stack">
+        <div class="brand-row">
+          <strong data-text="appTitle">Canada Land Transfer Tax</strong>
+          <span class="region-badge" data-text="regionBadge" title="Canada (ON · BC · QC)">CA</span>
+        </div>
+        <small id="version" dir="ltr"><span id="releaseTag">v003 · Beta</span> <span class="byline">by TaiOne</span></small>
       </div>
-      <small id="version" dir="ltr"><span id="releaseTag">v001 · Beta</span> <span class="byline">by TaiOne</span></small>
       <button id="help" type="button" aria-label="Help &amp; Tax Rules" aria-haspopup="dialog">?</button>
     </header>
 
@@ -39,6 +43,8 @@
       <span data-text="errorRecovery">Something went wrong. Reset saved settings to recover.</span>
       <button id="recoverBtn" type="button" data-text="recoverBtn">Reset settings</button>
     </div>
+
+    <div id="reviewNoticeBanner" class="review-banner" role="status" hidden></div>
 
     <div class="workspace">
       <section class="card inputs-card" aria-label="Calculator inputs">
@@ -63,6 +69,7 @@
             <input id="priceInput" type="text" inputmode="numeric" autocomplete="off" value="750000" aria-describedby="priceHint">
           </div>
           <p id="priceHint" class="field-hint" data-text="priceHint">Enter fair market value before GST/HST/QST.</p>
+          <p id="priceError" class="field-error" role="alert" hidden></p>
           <div id="presetRow" class="preset-row" dir="ltr">
             <button type="button" class="preset-chip" data-price="500000">$500k</button>
             <button type="button" class="preset-chip" data-price="750000">$750k</button>
@@ -78,6 +85,7 @@
             <input id="assessmentInput" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="assessHint">
           </div>
           <p id="assessHint" class="field-hint" data-text="assessHint">Quebec uses whichever is higher: price or adjusted assessment.</p>
+          <p id="assessError" class="field-error" role="alert" hidden></p>
         </div>
 
         <div class="field-group">
@@ -99,6 +107,7 @@
         <div class="hero-block">
           <span id="resultLabel" class="hero-label" data-text="resultNetLabel">Estimated net transfer tax</span>
           <output id="netTax" dir="ltr">$22,950</output>
+          <p id="retractedNotice" class="field-error" role="status" hidden></p>
           <div id="resultMeta" class="result-meta"></div>
           <div id="subSplit" class="sub-split" hidden></div>
         </div>
@@ -108,7 +117,7 @@
           <button id="resetBtn" type="button" class="btn-secondary" data-text="resetBtn">Reset</button>
         </div>
 
-        <div class="breakdown-block">
+        <div id="breakdownBlock" class="breakdown-block">
           <h2 class="section-heading" data-text="breakdownTitle">Marginal bracket breakdown</h2>
           <div id="breakdownBody" class="breakdown-body"></div>
         </div>
@@ -164,6 +173,7 @@
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
+    <p><a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">Web Apps ↗</a></p>
   </dialog>
 
   <div id="toast" popover="manual" role="status" aria-live="polite">

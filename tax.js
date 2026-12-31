@@ -1,12 +1,38 @@
 'use strict';
 
+// Single-engine compatibility adapter backed directly by calculator-kit (BigInt exact math).
+// Source of truth: tools/calculator-kit/descriptor.json -> calc-descriptor.js + calc-kit.js.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CaLtt = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const TAX_YEAR = 2026;
-  const MAX_PRICE = 100000000;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  const CK = (typeof module === 'object' && module.exports)
+    ? require('./calc-kit.js')
+    : root.CalculatorKit;
+  const DESC = (typeof module === 'object' && module.exports)
+    ? require('./calc-descriptor.js')
+    : root.CalculatorDescriptor;
+
+  if (!CK || !DESC) {
+    throw new Error('ca-land-transfer: calc-kit.js and calc-descriptor.js must be loaded before tax.js');
+  }
+
+  const engine = CK.createCalculatorEngine(DESC);
+  const LAW_META = Object.freeze({
+    region: DESC.LAW_META.region,
+    taxYear: DESC.LAW_META.taxYear,
+    effectiveFrom: DESC.LAW_META.effectiveFrom,
+    effectiveTo: DESC.LAW_META.effectiveTo,
+    reviewDue: DESC.LAW_META.reviewDue,
+    authority: DESC.LAW_META.authority,
+    officialUrl: DESC.LAW_META.officialUrl,
+    checkedAt: DESC.LAW_META.checkedAt,
+    timeZone: DESC.LAW_META.timeZone
+  });
+  const TAX_YEAR = Number(LAW_META.taxYear) || 2026;
+  const MAX_PRICE = Number(BigInt(DESC.params.ca2026.maxPriceCents) / 100n);
+  const DEFAULT_EVAL_DATE = LAW_META.effectiveFrom || '2026-04-01';
 
   const JURISDICTIONS = Object.freeze([
     { id: 'on-toronto', province: 'ON', city: 'Toronto', doubleTax: true },
@@ -16,56 +42,48 @@
     { id: 'qc', province: 'QC', city: null, doubleTax: false }
   ]);
 
-  const ON_PROVINCIAL_BRACKETS = Object.freeze([
-    [0, 55000, 0.005],
-    [55000, 250000, 0.01],
-    [250000, 400000, 0.015],
-    [400000, 2000000, 0.02],
-    [2000000, Infinity, 0.025]
-  ]);
+  function tiersToTuples(tiers) {
+    let prev = 0;
+    return Object.freeze(tiers.map(t => {
+      const upper = t.upTo === null ? Infinity : Number(t.upTo);
+      const tuple = Object.freeze([prev, upper, Number(t.rateNum) / 10000]);
+      prev = upper;
+      return tuple;
+    }));
+  }
 
-  // Effective April 1, 2026 for Toronto 1-2 single-family residential properties
-  const TORONTO_MUNICIPAL_BRACKETS = Object.freeze([
-    [0, 55000, 0.005],
-    [55000, 250000, 0.01],
-    [250000, 400000, 0.015],
-    [400000, 2000000, 0.02],
-    [2000000, 3000000, 0.025],
-    [3000000, 4000000, 0.044],
-    [4000000, 5000000, 0.0545],
-    [5000000, 10000000, 0.065],
-    [10000000, 20000000, 0.0755],
-    [20000000, Infinity, 0.086]
-  ]);
+  const ON_PROVINCIAL_BRACKETS = tiersToTuples(DESC.params.ca2026.onProvTiers);
+  const TORONTO_MUNICIPAL_BRACKETS = tiersToTuples(DESC.params.ca2026.toMuniTiers);
+  const BC_BRACKETS = tiersToTuples(DESC.params.ca2026.bcTiers);
+  const QC_STANDARD_BRACKETS = tiersToTuples(DESC.params.ca2026.qcStdTiers);
+  const QC_MONTREAL_BRACKETS = tiersToTuples(DESC.params.ca2026.qcMtlTiers);
 
-  // British Columbia residential PTT (3% over $2M + 2% further tax over $3M = 5%)
-  const BC_BRACKETS = Object.freeze([
-    [0, 200000, 0.01],
-    [200000, 2000000, 0.02],
-    [2000000, 3000000, 0.03],
-    [3000000, Infinity, 0.05]
-  ]);
-
-  // Quebec 2026 indexed standard brackets
-  const QC_STANDARD_BRACKETS = Object.freeze([
-    [0, 62900, 0.005],
-    [62900, 315000, 0.01],
-    [315000, Infinity, 0.015]
-  ]);
-
-  // City of Montreal 2026 municipal brackets
-  const QC_MONTREAL_BRACKETS = Object.freeze([
-    [0, 62900, 0.005],
-    [62900, 315000, 0.01],
-    [315000, 552300, 0.015],
-    [552300, 1104700, 0.02],
-    [1104700, 2136500, 0.025],
-    [2136500, 3113000, 0.035],
-    [3113000, Infinity, 0.04]
-  ]);
+  function centsToDollars(minor) {
+    return Number(minor) / 100;
+  }
 
   function roundCents(value) {
-    return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return centsToDollars(CK.roundMajorNumberToMinorBigInt(n, 2, 'HALF_UP'));
+  }
+
+  function parseAmountInput(raw, { required = true } = {}) {
+    const str = raw === undefined || raw === null ? '' : String(raw);
+    const parsed = CK.parseStrictInputNumber(str, {
+      digits: 2,
+      decimal: '.',
+      group: ',',
+      allowGrouping: true,
+      signed: false,
+      min: 0n,
+      max: BigInt(DESC.params.ca2026.maxPriceCents)
+    });
+    if (parsed.status === 'missing' && !required) {
+      return { status: 'ok', value: 0n, major: 0 };
+    }
+    if (parsed.status !== 'ok') return parsed;
+    return { status: 'ok', value: parsed.value, major: centsToDollars(parsed.value) };
   }
 
   function clampAmount(raw) {
@@ -74,210 +92,198 @@
     return Math.min(roundCents(n), MAX_PRICE);
   }
 
-  function computeMarginal(amount, brackets) {
+  function mapBreakdown(entries) {
+    if (!Array.isArray(entries)) return [];
     const rows = [];
-    let total = 0;
-    for (const [min, max, rate] of brackets) {
-      if (amount <= min) break;
-      const upper = max === Infinity ? amount : Math.min(amount, max);
-      const taxable = roundCents(upper - min);
-      if (taxable <= 0) continue;
-      const tax = roundCents(taxable * rate);
-      total = roundCents(total + tax);
-      rows.push({ min, max, rate, taxable, tax });
+    for (const row of entries) {
+      const taxable = typeof row.taxable === 'bigint' ? row.taxable : BigInt(row.taxable);
+      if (taxable <= 0n) continue;
+      rows.push({
+        min: Number(row.from),
+        max: row.upTo === null ? Infinity : Number(row.upTo),
+        rate: Number(row.rateNum) / 10000,
+        taxable: centsToDollars(taxable),
+        tax: centsToDollars(typeof row.charge === 'bigint' ? row.charge : BigInt(row.charge))
+      });
     }
-    return { total, rows };
+    return rows;
   }
 
-  function calculateTax(input = {}) {
-    const jurisdiction = JURISDICTIONS.some(j => j.id === input.jurisdiction)
-      ? input.jurisdiction
-      : 'on-toronto';
-    const price = clampAmount(input.price);
-    const assessmentBase = clampAmount(input.assessmentBase);
-    const isFthb = Boolean(input.isFthb);
-    const isNewBuild = Boolean(input.isNewBuild);
+  function normalizeAmountArg(val, fallback) {
+    if (val === undefined) return fallback;
+    if (val === null) return '';
+    if (typeof val === 'number') {
+      if (!Number.isFinite(val)) return 'NaN';
+      return String(val);
+    }
+    return String(val);
+  }
 
-    if (jurisdiction === 'on') {
-      const prov = computeMarginal(price, ON_PROVINCIAL_BRACKETS);
-      const rebate = isFthb ? roundCents(Math.min(prov.total, 4000)) : 0;
-      const netTax = roundCents(Math.max(0, prov.total - rebate));
+  function evaluateStrict(input = {}, options = {}) {
+    const evalInput = {
+      jurisdiction: input.jurisdiction,
+      price: normalizeAmountArg(input.price, ''),
+      assessmentBase: normalizeAmountArg(input.assessmentBase, '0'),
+      isFthb: Boolean(input.isFthb),
+      isNewBuild: Boolean(input.isNewBuild)
+    };
+    const evalDate = options.evaluationDate !== undefined ? options.evaluationDate : DEFAULT_EVAL_DATE;
+    return engine.evaluate(evalInput, { evaluationDate: evalDate });
+  }
+
+  function calculateTax(input = {}, options = {}) {
+    const res = evaluateStrict(input, options);
+    const jur = input?.jurisdiction;
+    if (!res || !res.actionsAllowed) {
       return {
+        ok: false,
         taxYear: TAX_YEAR,
-        jurisdiction,
-        province: 'ON',
-        price,
-        taxBase: price,
-        grossTax: prov.total,
-        rebate,
-        netTax,
-        dueAtClosing: netTax,
-        rebateTiming: 'closing',
-        effectiveRate: price > 0 ? (netTax / price) * 100 : 0,
-        sections: [
-          {
-            id: 'on-provincial',
-            gross: prov.total,
-            rebate,
-            net: netTax,
-            rows: prov.rows
-          }
-        ],
-        appliedProgram: rebate > 0 ? 'on-fthb' : null
+        jurisdiction: jur,
+        errorField: res?.errorField || 'price',
+        reason: res?.reason || 'invalid-input',
+        grossTax: null,
+        rebate: null,
+        netTax: null,
+        dueAtClosing: null,
+        sections: [],
+        appliedProgram: null,
+        reviewNotice: res?.reviewNotice || null
       };
     }
 
-    if (jurisdiction === 'on-toronto') {
-      const prov = computeMarginal(price, ON_PROVINCIAL_BRACKETS);
-      const muni = computeMarginal(price, TORONTO_MUNICIPAL_BRACKETS);
-      const provRebate = isFthb ? roundCents(Math.min(prov.total, 4000)) : 0;
-      const muniRebate = isFthb ? roundCents(Math.min(muni.total, 4475)) : 0;
-      const provNet = roundCents(Math.max(0, prov.total - provRebate));
-      const muniNet = roundCents(Math.max(0, muni.total - muniRebate));
-      const grossTax = roundCents(prov.total + muni.total);
-      const rebate = roundCents(provRebate + muniRebate);
-      const netTax = roundCents(provNet + muniNet);
+    const o = res.snapshot.outputs;
+    const price = centsToDollars(CK.parseStrictInputNumber(normalizeAmountArg(input.price, ''), {
+      digits: 2, decimal: '.', group: ',', allowGrouping: true, signed: false,
+      min: 0n, max: BigInt(DESC.params.ca2026.maxPriceCents)
+    }).value);
+    const taxBase = centsToDollars(o.taxBaseCents);
+    const grossTax = centsToDollars(o.grossTaxCents);
+    const rebate = centsToDollars(o.rebateCents);
+    const netTax = centsToDollars(o.netTaxCents);
+    const dueAtClosing = centsToDollars(o.dueAtClosingCents);
+    const effectiveRate = taxBase > 0 ? (netTax / taxBase) * 100 : 0;
+    const appliedProgram = o.appliedProgram === 'none' ? null : o.appliedProgram;
+
+    if (jur === 'on') {
       return {
+        ok: true,
+        ruleSetId: res.snapshot.ruleSetId,
+        reviewNotice: res.snapshot.reviewNotice,
         taxYear: TAX_YEAR,
-        jurisdiction,
+        jurisdiction: jur,
         province: 'ON',
         price,
-        taxBase: price,
+        taxBase,
         grossTax,
         rebate,
         netTax,
-        dueAtClosing: netTax,
-        rebateTiming: 'closing',
-        effectiveRate: price > 0 ? (netTax / price) * 100 : 0,
-        provincial: { gross: prov.total, rebate: provRebate, net: provNet },
-        municipal: { gross: muni.total, rebate: muniRebate, net: muniNet },
-        sections: [
-          {
-            id: 'on-provincial',
-            gross: prov.total,
-            rebate: provRebate,
-            net: provNet,
-            rows: prov.rows
-          },
-          {
-            id: 'to-municipal',
-            gross: muni.total,
-            rebate: muniRebate,
-            net: muniNet,
-            rows: muni.rows
-          }
-        ],
-        appliedProgram: rebate > 0 ? 'on-to-fthb' : null
+        dueAtClosing,
+        rebateTiming: o.rebateTiming,
+        effectiveRate,
+        sections: [{
+          id: 'on-provincial',
+          gross: centsToDollars(o.provGrossCents),
+          rebate: centsToDollars(o.provRebateCents),
+          net: centsToDollars(o.provNetCents),
+          rows: mapBreakdown(o.onProvBreakdown)
+        }],
+        appliedProgram
       };
     }
 
-    if (jurisdiction === 'bc') {
-      const bc = computeMarginal(price, BC_BRACKETS);
-      let fthbExemption = 0;
-      if (isFthb && price > 0) {
-        if (price <= 500000) {
-          fthbExemption = bc.total;
-        } else if (price <= 835000) {
-          fthbExemption = Math.min(bc.total, 8000);
-        } else if (price < 860000) {
-          fthbExemption = roundCents(8000 * ((860000 - price) / 25000));
-        }
-      }
-      let newBuildExemption = 0;
-      if (isNewBuild && price > 0) {
-        if (price <= 1100000) {
-          newBuildExemption = bc.total;
-        } else if (price < 1150000) {
-          newBuildExemption = roundCents(bc.total * ((1150000 - price) / 50000));
-        }
-      }
-      let rebate = 0;
-      let appliedProgram = null;
-      if (newBuildExemption > fthbExemption) {
-        rebate = newBuildExemption;
-        appliedProgram = 'bc-new-build';
-      } else if (fthbExemption > 0) {
-        rebate = fthbExemption;
-        appliedProgram = 'bc-fthb';
-      }
-      rebate = roundCents(Math.min(bc.total, rebate));
-      const netTax = roundCents(Math.max(0, bc.total - rebate));
+    if (jur === 'on-toronto') {
+      const provincial = {
+        gross: centsToDollars(o.provGrossCents),
+        rebate: centsToDollars(o.provRebateCents),
+        net: centsToDollars(o.provNetCents)
+      };
+      const municipal = {
+        gross: centsToDollars(o.muniGrossCents),
+        rebate: centsToDollars(o.muniRebateCents),
+        net: centsToDollars(o.muniNetCents)
+      };
       return {
+        ok: true,
+        ruleSetId: res.snapshot.ruleSetId,
+        reviewNotice: res.snapshot.reviewNotice,
         taxYear: TAX_YEAR,
-        jurisdiction,
-        province: 'BC',
+        jurisdiction: jur,
+        province: 'ON',
         price,
-        taxBase: price,
-        grossTax: bc.total,
+        taxBase,
+        grossTax,
         rebate,
         netTax,
-        dueAtClosing: netTax,
-        rebateTiming: 'closing',
-        effectiveRate: price > 0 ? (netTax / price) * 100 : 0,
-        fthbExemption,
-        newBuildExemption,
-        bothSelected: isFthb && isNewBuild,
+        dueAtClosing,
+        rebateTiming: o.rebateTiming,
+        effectiveRate,
+        provincial,
+        municipal,
         sections: [
-          {
-            id: 'bc-ptt',
-            gross: bc.total,
-            rebate,
-            net: netTax,
-            rows: bc.rows
-          }
+          { id: 'on-provincial', ...provincial, rows: mapBreakdown(o.onProvBreakdown) },
+          { id: 'to-municipal', ...municipal, rows: mapBreakdown(o.toMuniBreakdown) }
         ],
         appliedProgram
       };
     }
 
-    // Quebec (Montréal or standard municipal schedule)
-    const isMontreal = jurisdiction === 'qc-montreal';
-    const taxBase = roundCents(Math.max(price, assessmentBase));
-    const brackets = isMontreal ? QC_MONTREAL_BRACKETS : QC_STANDARD_BRACKETS;
-    const qc = computeMarginal(taxBase, brackets);
-
-    // Quebec 2026 Refundable Tax Credit for Home Ownership (effective Jan 1, 2026)
-    let rebate = 0;
-    if (isFthb && taxBase > 0 && taxBase < 1000000) {
-      const basePart = Math.min(qc.total, 5000);
-      const extraPart = Math.min(Math.max(qc.total - 5000, 0), 3500) * 0.25;
-      const maxCredit = roundCents(basePart + extraPart);
-      if (taxBase <= 750000) {
-        rebate = maxCredit;
-      } else {
-        rebate = roundCents(maxCredit * ((1000000 - taxBase) / 250000));
-      }
+    if (jur === 'bc') {
+      return {
+        ok: true,
+        ruleSetId: res.snapshot.ruleSetId,
+        reviewNotice: res.snapshot.reviewNotice,
+        taxYear: TAX_YEAR,
+        jurisdiction: jur,
+        province: 'BC',
+        price,
+        taxBase,
+        grossTax,
+        rebate,
+        netTax,
+        dueAtClosing,
+        rebateTiming: o.rebateTiming,
+        effectiveRate,
+        fthbExemption: centsToDollars(o.bcFthbExemptionCents),
+        newBuildExemption: centsToDollars(o.bcNewBuildExemptionCents),
+        bothSelected: Boolean(o.bcBothSelected),
+        sections: [{ id: 'bc-ptt', gross: grossTax, rebate, net: netTax, rows: mapBreakdown(o.bcBreakdown) }],
+        appliedProgram
+      };
     }
-    const netTax = roundCents(Math.max(0, qc.total - rebate));
+
+    const isMontreal = jur === 'qc-montreal';
     return {
+      ok: true,
+      ruleSetId: res.snapshot.ruleSetId,
+      reviewNotice: res.snapshot.reviewNotice,
       taxYear: TAX_YEAR,
-      jurisdiction,
+      jurisdiction: jur,
       province: 'QC',
       price,
       taxBase,
-      assessmentApplied: assessmentBase > price,
-      grossTax: qc.total,
+      assessmentApplied: Boolean(o.qcAssessmentApplied),
+      grossTax,
       rebate,
       netTax,
-      dueAtClosing: qc.total,
-      rebateTiming: rebate > 0 ? 'tax-credit' : 'municipal-bill',
-      effectiveRate: taxBase > 0 ? (netTax / taxBase) * 100 : 0,
-      sections: [
-        {
-          id: isMontreal ? 'qc-montreal' : 'qc-standard',
-          gross: qc.total,
-          rebate,
-          net: netTax,
-          rows: qc.rows
-        }
-      ],
-      appliedProgram: rebate > 0 ? 'qc-fthb-2026' : null
+      dueAtClosing,
+      rebateTiming: o.rebateTiming,
+      effectiveRate,
+      sections: [{
+        id: isMontreal ? 'qc-montreal' : 'qc-standard',
+        gross: grossTax,
+        rebate,
+        net: netTax,
+        rows: mapBreakdown(isMontreal ? o.qcMtlBreakdown : o.qcStdBreakdown)
+      }],
+      appliedProgram
     };
   }
 
   return {
     TAX_YEAR,
     MAX_PRICE,
+    LAW_META,
+    DEFAULT_EVAL_DATE,
     JURISDICTIONS,
     ON_PROVINCIAL_BRACKETS,
     TORONTO_MUNICIPAL_BRACKETS,
@@ -285,8 +291,10 @@
     QC_STANDARD_BRACKETS,
     QC_MONTREAL_BRACKETS,
     roundCents,
+    parseAmountInput,
     clampAmount,
-    computeMarginal,
-    calculateTax
+    evaluateStrict,
+    calculateTax,
+    engine
   };
 });

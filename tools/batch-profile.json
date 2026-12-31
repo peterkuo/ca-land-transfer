@@ -1,0 +1,64 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "CA-LTT-AMOUNT-001: CAD purchase price with 2 decimal digits and comma grouping up to 100,000,000.00",
+      "regional": true
+    },
+    "priceField": {
+      "kind": "field",
+      "basis": "CA-LTT-FIELD-PRICE-001: Reject invalid/negative/empty/malformed price and recover cleanly",
+      "regional": true
+    },
+    "assessmentField": {
+      "kind": "field",
+      "basis": "CA-LTT-FIELD-ASSESS-001: Optional QC assessment base defaults empty to 0 and rejects negative/malformed entries",
+      "regional": true
+    },
+    "torontoApr2026Luxury": {
+      "kind": "boundary",
+      "basis": "CA-LTT-BOUNDARY-TO-LUXURY: Toronto 2026-04-01 jump from 2.5% to 4.40% above C$3,000,000",
+      "regional": true
+    },
+    "bcFthbPhaseOut": {
+      "kind": "boundary",
+      "basis": "CA-LTT-BOUNDARY-BC-FTHB: BC FTHB flat $8,000 exemption starts phasing out above C$835,000",
+      "regional": true
+    },
+    "bcNewBuildPhaseOut": {
+      "kind": "boundary",
+      "basis": "CA-LTT-BOUNDARY-BC-NEW: BC Newly Built 100% exemption starts phasing out above C$1,100,000",
+      "regional": true
+    },
+    "qcCreditPhaseOutEnd": {
+      "kind": "boundary",
+      "basis": "CA-LTT-BOUNDARY-QC-CREDIT: Revenu Quebec 2026 refundable credit phases out to $0 at C$1,000,000",
+      "regional": true
+    },
+    "ruleSetYear2027": {
+      "kind": "boundary",
+      "basis": "CA-LTT-BOUNDARY-RULESET: Reject stale 2026 law parameters on 2027-01-01",
+      "regional": true
+    }
+  }
+}

@@ -1,0 +1,858 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ca-land-transfer",
+  "cases": [
+    {
+      "id": "CA-ON-500K-STD",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "jurisdiction": "on",
+        "price": "500000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "taxBaseCents": "50000000",
+        "grossTaxCents": "647500",
+        "rebateCents": "0",
+        "netTaxCents": "647500",
+        "dueAtClosingCents": "647500",
+        "appliedProgram": "none",
+        "rebateTiming": "closing"
+      },
+      "derivation": [
+        "0-55k at 0.5% = $275.00; 55k-250k at 1.0% = $1,950.00; 250k-400k at 1.5% = $2,250.00 (cum $4,475.00)",
+        "400k-500k at 2.0% = $2,000.00 -> gross = $6,475.00 (647500 cents); non-FTHB rebate = $0"
+      ]
+    },
+    {
+      "id": "CA-ON-500K-FTHB",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "jurisdiction": "on",
+        "price": "500000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "647500",
+        "rebateCents": "400000",
+        "netTaxCents": "247500",
+        "dueAtClosingCents": "247500",
+        "appliedProgram": "on-fthb"
+      },
+      "derivation": [
+        "ON gross = $6,475.00; FTHB rebate = min($6,475.00, $4,000.00) = $4,000.00",
+        "Net payable at closing = $6,475.00 - $4,000.00 = $2,475.00 (247500 cents)"
+      ]
+    },
+    {
+      "id": "CA-ON-36833333-FTHB-ZERO",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "tools/verify.mjs"
+      ],
+      "input": {
+        "jurisdiction": "on",
+        "price": "368333.33",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "400000",
+        "rebateCents": "400000",
+        "netTaxCents": "0"
+      },
+      "derivation": [
+        "250k cumulative = $2,225.00; ($368,333.33 - $250,000) * 1.5% = $1,774.99995 -> rounds HALF_UP to $1,775.00",
+        "Total = $4,000.00; rebate = $4,000.00 -> net = $0.00"
+      ]
+    },
+    {
+      "id": "CA-ON-2500K-FTHB",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1"
+      ],
+      "input": {
+        "jurisdiction": "on",
+        "price": "2500000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "4897500",
+        "rebateCents": "400000",
+        "netTaxCents": "4497500"
+      },
+      "derivation": [
+        "ON cumulative to $2M = $4,475 + $32,000 = $36,475.00; $500k * 2.5% = $12,500.00 -> gross $48,975.00",
+        "Minus max FTHB rebate $4,000.00 = $44,975.00"
+      ]
+    },
+    {
+      "id": "CA-TO-500K-FTHB",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "jurisdiction": "on-toronto",
+        "price": "500000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "provGrossCents": "647500",
+        "provRebateCents": "400000",
+        "provNetCents": "247500",
+        "muniGrossCents": "647500",
+        "muniRebateCents": "447500",
+        "muniNetCents": "200000",
+        "grossTaxCents": "1295000",
+        "rebateCents": "847500",
+        "netTaxCents": "447500",
+        "appliedProgram": "on-to-fthb"
+      },
+      "derivation": [
+        "ON gross $6,475 - $4,000 = $2,475; Toronto gross $6,475 - $4,475 = $2,000",
+        "Combined gross = $12,950.00, rebate = $8,475.00, net = $4,475.00"
+      ]
+    },
+    {
+      "id": "CA-TO-400K-FTHB",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1"
+      ],
+      "input": {
+        "jurisdiction": "on-toronto",
+        "price": "400000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "provGrossCents": "447500",
+        "muniGrossCents": "447500",
+        "rebateCents": "847500",
+        "netTaxCents": "47500"
+      },
+      "derivation": [
+        "ON = $4,475 - $4,000 = $475; Toronto = $4,475 - $4,475 = $0 -> total net = $475.00"
+      ]
+    },
+    {
+      "id": "CA-TO-750K-DEFAULT",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1"
+      ],
+      "input": {
+        "jurisdiction": "on-toronto",
+        "price": "750000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "provGrossCents": "1147500",
+        "muniGrossCents": "1147500",
+        "grossTaxCents": "2295000",
+        "netTaxCents": "2295000"
+      },
+      "derivation": [
+        "$4,475 + ($750,000 - $400,000) * 2.0% = $11,475.00 each -> combined $22,950.00"
+      ]
+    },
+    {
+      "id": "CA-TO-3500K-APR2026-LUXURY",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "S3",
+        "docs/LAW-SPEC.md#Case-6"
+      ],
+      "input": {
+        "jurisdiction": "on-toronto",
+        "price": "3500000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "provGrossCents": "7397500",
+        "muniGrossCents": "8347500",
+        "grossTaxCents": "15745000",
+        "netTaxCents": "15745000"
+      },
+      "derivation": [
+        "ON: $36,475 (to $2M) + $1.5M * 2.5% ($37,500) = $73,975.00",
+        "Toronto (Apr 1, 2026): $61,475 (to $3M) + $500k * 4.40% ($22,000) = $83,475.00",
+        "Combined = $157,450.00 (15745000 cents)"
+      ]
+    },
+    {
+      "id": "CA-TO-25000K-TOP-LUXURY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "S3"
+      ],
+      "input": {
+        "jurisdiction": "on-toronto",
+        "price": "25000000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "provGrossCents": "61147500",
+        "muniGrossCents": "166997500",
+        "grossTaxCents": "228145000",
+        "netTaxCents": "228145000"
+      },
+      "derivation": [
+        "ON: $36,475 + $23M * 2.5% ($575,000) = $611,475.00",
+        "TO: $61,475 (to $3M) + $44,000 ($3-4M) + $54,500 ($4-5M) + $325,000 ($5-10M) + $755,000 ($10-20M) + $430,000 ($20-25M) = $1,669,975.00",
+        "Combined = $2,281,450.00"
+      ]
+    },
+    {
+      "id": "CA-BC-500K-STD",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S2",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "500000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "800000",
+        "rebateCents": "0",
+        "netTaxCents": "800000"
+      },
+      "derivation": [
+        "$200,000 * 1% ($2,000) + $300,000 * 2% ($6,000) = $8,000.00"
+      ]
+    },
+    {
+      "id": "CA-BC-500K-FTHB",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S2",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "500000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "800000",
+        "rebateCents": "800000",
+        "netTaxCents": "0",
+        "appliedProgram": "bc-fthb"
+      },
+      "derivation": [
+        "BC FTHB <= $500,000 exempts 100% of PTT = $8,000.00 -> net = $0.00"
+      ]
+    },
+    {
+      "id": "CA-BC-847500-FTHB-PHASEOUT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S2",
+        "docs/LAW-SPEC.md#Case-7"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "847500",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "1495000",
+        "rebateCents": "400000",
+        "netTaxCents": "1095000",
+        "bcFthbExemptionCents": "400000",
+        "appliedProgram": "bc-fthb"
+      },
+      "derivation": [
+        "Gross = $2,000 + $647,500 * 2% = $14,950.00",
+        "Phase-out midpoint: $8,000 * ($860,000 - $847,500) / $25,000 = $4,000.00 -> net = $10,950.00"
+      ]
+    },
+    {
+      "id": "CA-BC-1100K-NEWBUILD-WINS",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S4",
+        "docs/LAW-SPEC.md#Case-8"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "1100000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": true
+      },
+      "expected": {
+        "grossTaxCents": "2000000",
+        "rebateCents": "2000000",
+        "netTaxCents": "0",
+        "bcBothSelected": true,
+        "appliedProgram": "bc-new-build"
+      },
+      "derivation": [
+        "Gross = $2,000 + $900,000 * 2% = $20,000.00",
+        "FTHB = $0 (>= $860k); Newly Built <= $1.1M = $20,000.00 -> bc-new-build wins (non-stackable)"
+      ]
+    },
+    {
+      "id": "CA-BC-1125K-NEWBUILD-PHASEOUT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S4"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "1125000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": true
+      },
+      "expected": {
+        "grossTaxCents": "2050000",
+        "rebateCents": "1025000",
+        "netTaxCents": "1025000",
+        "appliedProgram": "bc-new-build"
+      },
+      "derivation": [
+        "Gross = $2,000 + $925,000 * 2% = $20,500.00",
+        "Phase-out midpoint: $20,500 * ($1,150,000 - $1,125,000) / $50,000 = $10,250.00 -> net = $10,250.00"
+      ]
+    },
+    {
+      "id": "CA-BC-3500K-LUXURY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S2"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "3500000",
+        "assessmentBase": "0",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "9300000",
+        "netTaxCents": "9300000"
+      },
+      "derivation": [
+        "$200k*1% ($2,000) + $1.8M*2% ($36,000) + $1M*3% ($30,000) + $500k*5% ($25,000) = $93,000.00"
+      ]
+    },
+    {
+      "id": "CA-QC-400K-STD-FTHB",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S5"
+      ],
+      "input": {
+        "jurisdiction": "qc",
+        "price": "400000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "taxBaseCents": "40000000",
+        "grossTaxCents": "411050",
+        "dueAtClosingCents": "411050",
+        "rebateCents": "411050",
+        "netTaxCents": "0",
+        "rebateTiming": "tax-credit",
+        "appliedProgram": "qc-fthb-2026"
+      },
+      "derivation": [
+        "$62,900*0.5% ($314.50) + $252,100*1.0% ($2,521.00) + $85,000*1.5% ($1,275.00) = $4,110.50",
+        "Due to municipality = $4,110.50; Revenu Quebec 2026 credit (100% up to $5,000) = $4,110.50 -> net $0.00"
+      ]
+    },
+    {
+      "id": "CA-QCM-750K-ASSESS-FTHB",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S5",
+        "docs/LAW-SPEC.md#Case-9"
+      ],
+      "input": {
+        "jurisdiction": "qc-montreal",
+        "price": "600000",
+        "assessmentBase": "750000",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "taxBaseCents": "75000000",
+        "qcAssessmentApplied": true,
+        "grossTaxCents": "1034900",
+        "dueAtClosingCents": "1034900",
+        "rebateCents": "587500",
+        "netTaxCents": "447400",
+        "rebateTiming": "tax-credit"
+      },
+      "derivation": [
+        "Tax base = max($600,000, $750,000) = $750,000",
+        "Montreal 2026: $314.50 + $2,521.00 + $3,559.50 + $3,954.00 = $10,349.00",
+        "Credit = $5,000 + min($10,349-$5,000, $3,500)*25% = $5,875.00 -> net after credit = $4,474.00"
+      ]
+    },
+    {
+      "id": "CA-QCM-875K-FTHB-PHASEOUT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S5",
+        "docs/LAW-SPEC.md#Case-10"
+      ],
+      "input": {
+        "jurisdiction": "qc-montreal",
+        "price": "875000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "1284900",
+        "dueAtClosingCents": "1284900",
+        "rebateCents": "293750",
+        "netTaxCents": "991150"
+      },
+      "derivation": [
+        "Montreal 2026: $10,349.00 + $125,000 * 2.0% ($2,500.00) = $12,849.00",
+        "Credit = $5,875.00 * ($1,000,000 - $875,000) / $250,000 = $2,937.50 -> net = $9,911.50"
+      ]
+    },
+    {
+      "id": "CA-QCM-1000K-FTHB-ZERO",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S5"
+      ],
+      "input": {
+        "jurisdiction": "qc-montreal",
+        "price": "1000000",
+        "assessmentBase": "0",
+        "isFthb": true,
+        "isNewBuild": false
+      },
+      "expected": {
+        "grossTaxCents": "1534900",
+        "dueAtClosingCents": "1534900",
+        "rebateCents": "0",
+        "netTaxCents": "1534900",
+        "rebateTiming": "municipal-bill"
+      },
+      "derivation": [
+        "At $1,000,000 taxBase, Quebec FTHB credit phases out completely to $0.00"
+      ]
+    },
+    {
+      "id": "CA-QC-2986367-FLOAT-REGRESSION",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S5",
+        "shadow-diff-R-8"
+      ],
+      "input": {
+        "jurisdiction": "qc",
+        "price": "2986367.00",
+        "assessmentBase": "1194919.58",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "taxBaseCents": "298636700",
+        "grossTaxCents": "4290601",
+        "netTaxCents": "4290601",
+        "dueAtClosingCents": "4290601"
+      },
+      "derivation": [
+        "Corrected legacy IEEE-754 float bug (R-8): $2,671,367.00 * 1.5% = $40,070.505 -> exact HALF_UP $40,070.51 (legacy gave $40,070.50)",
+        "$314.50 + $2,521.00 + $40,070.51 = $42,906.01 (4290601 cents)"
+      ]
+    },
+    {
+      "id": "CA-TO-2702066820-FLOAT-REGRESSION",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S1",
+        "S3",
+        "shadow-diff-R-95"
+      ],
+      "input": {
+        "jurisdiction": "on-toronto",
+        "price": "27020668.20",
+        "assessmentBase": "0.00",
+        "isFthb": false,
+        "isNewBuild": false
+      },
+      "expected": {
+        "taxBaseCents": "2702066820",
+        "grossTaxCents": "250574418",
+        "netTaxCents": "250574418",
+        "dueAtClosingCents": "250574418"
+      },
+      "derivation": [
+        "Corrected legacy IEEE-754 float bug (R-95): ON >$2M slice $25,020,668.20 * 2.5% = $625,516.705 -> exact HALF_UP $625,516.71 (legacy gave $625,516.70)",
+        "ON $661,991.71 + Toronto $1,843,752.47 = $2,505,744.18 (250574418 cents)"
+      ]
+    },
+    {
+      "id": "CA-BC-589586030-FLOAT-REGRESSION",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-ltt-2026-apr",
+      "sourceRefs": [
+        "S2",
+        "shadow-diff-R-1158"
+      ],
+      "input": {
+        "jurisdiction": "bc",
+        "price": "5895860.30",
+        "assessmentBase": "0.00",
+        "isFthb": true,
+        "isNewBuild": true
+      },
+      "expected": {
+        "taxBaseCents": "589586030",
+        "grossTaxCents": "21279302",
+        "netTaxCents": "21279302",
+        "dueAtClosingCents": "21279302"
+      },
+      "derivation": [
+        "Corrected legacy IEEE-754 float bug (R-1158): BC >$3M slice $2,895,860.30 * 5% = $144,793.015 -> exact HALF_UP $144,793.02 (legacy IEEE-754 produced 144793.01499999998 -> $144,793.01)",
+        "$2,000 + $36,000 + $30,000 + $144,793.02 = $212,793.02 (21279302 cents)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "CA-LTT-AMOUNT-001: CAD purchase price with 2 decimal digits and comma grouping up to 100,000,000.00",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "min": "0",
+      "max": "10000000000",
+      "grouped": [
+        "750,000.00",
+        75000000
+      ],
+      "extra": [
+        [
+          "750000",
+          75000000
+        ],
+        [
+          "368,333.33",
+          36833333
+        ],
+        [
+          "750,00",
+          null
+        ],
+        [
+          "-500",
+          null
+        ],
+        [
+          "1e6",
+          null
+        ],
+        [
+          "100000000.00",
+          10000000000
+        ],
+        [
+          "100000000.01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "priceField": {
+        "basis": "CA-LTT-FIELD-PRICE-001: Reject invalid/negative/empty/malformed price and recover cleanly",
+        "field": "price",
+        "outputId": "netTaxCents",
+        "valid": [
+          "750000",
+          2295000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-500",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "750,00",
+            null
+          ],
+          [
+            "1e6",
+            null
+          ],
+          [
+            "100000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "750,000",
+            2295000
+          ]
+        ]
+      },
+      "assessmentField": {
+        "basis": "CA-LTT-FIELD-ASSESS-001: Optional QC assessment base defaults empty to 0 and rejects negative/malformed entries",
+        "field": "assessmentBase",
+        "outputId": "netTaxCents",
+        "valid": [
+          "0",
+          2295000
+        ],
+        "cases": [
+          [
+            "-100",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "",
+            2295000
+          ],
+          [
+            "0",
+            2295000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "torontoApr2026Luxury": {
+        "basis": "CA-LTT-BOUNDARY-TO-LUXURY: Toronto 2026-04-01 jump from 2.5% to 4.40% above C$3,000,000",
+        "field": "price",
+        "outputId": "netTaxCents",
+        "before": [
+          "2999999",
+          12294996
+        ],
+        "at": [
+          "3000000",
+          12295000
+        ],
+        "after": [
+          "3000001",
+          12295007
+        ]
+      },
+      "bcFthbPhaseOut": {
+        "basis": "CA-LTT-BOUNDARY-BC-FTHB: BC FTHB flat $8,000 exemption starts phasing out above C$835,000",
+        "field": "price",
+        "outputId": "netTaxCents",
+        "before": [
+          {
+            "jurisdiction": "bc",
+            "price": "834999",
+            "isFthb": true
+          },
+          669998
+        ],
+        "at": [
+          {
+            "jurisdiction": "bc",
+            "price": "835000",
+            "isFthb": true
+          },
+          670000
+        ],
+        "after": [
+          {
+            "jurisdiction": "bc",
+            "price": "835001",
+            "isFthb": true
+          },
+          670034
+        ]
+      },
+      "bcNewBuildPhaseOut": {
+        "basis": "CA-LTT-BOUNDARY-BC-NEW: BC Newly Built 100% exemption starts phasing out above C$1,100,000",
+        "field": "price",
+        "outputId": "netTaxCents",
+        "before": [
+          {
+            "jurisdiction": "bc",
+            "price": "1099999",
+            "isNewBuild": true
+          },
+          0
+        ],
+        "at": [
+          {
+            "jurisdiction": "bc",
+            "price": "1100000",
+            "isNewBuild": true
+          },
+          0
+        ],
+        "after": [
+          {
+            "jurisdiction": "bc",
+            "price": "1100001",
+            "isNewBuild": true
+          },
+          40
+        ]
+      },
+      "qcCreditPhaseOutEnd": {
+        "basis": "CA-LTT-BOUNDARY-QC-CREDIT: Revenu Quebec 2026 refundable credit phases out to $0 at C$1,000,000",
+        "field": "price",
+        "outputId": "netTaxCents",
+        "before": [
+          {
+            "jurisdiction": "qc-montreal",
+            "price": "999999",
+            "isFthb": true
+          },
+          1534896
+        ],
+        "at": [
+          {
+            "jurisdiction": "qc-montreal",
+            "price": "1000000",
+            "isFthb": true
+          },
+          1534900
+        ],
+        "after": [
+          {
+            "jurisdiction": "qc-montreal",
+            "price": "1000001",
+            "isFthb": true
+          },
+          1534902
+        ]
+      },
+      "ruleSetYear2027": {
+        "basis": "CA-LTT-BOUNDARY-RULESET: Reject stale 2026 law parameters on 2027-01-01",
+        "field": "evaluationDate",
+        "outputId": "netTaxCents",
+        "before": [
+          {
+            "evaluationDate": "2026-12-30",
+            "price": "750000"
+          },
+          2295000
+        ],
+        "at": [
+          {
+            "evaluationDate": "2026-12-31",
+            "price": "750000"
+          },
+          2295000
+        ],
+        "after": [
+          {
+            "evaluationDate": "2027-01-01",
+            "price": "750000"
+          },
+          null
+        ]
+      }
+    }
+  }
+}
