@@ -4,6 +4,8 @@
 // Full 18-language UI will be added before graduating from Beta to GA.
 const messages = {
   "en": {
+    shareResult: "Share Result",
+    shareCopied: "Result & link copied",
     "name": "English (Canada)",
     "appTitle": "Canada Land Transfer Tax",
     "metaDescription": "Offline calculator for Ontario & Toronto double LTT, BC PTT, and Quebec welcome tax with 2026 first-time home buyer rebates.",
@@ -102,6 +104,8 @@ const messages = {
     "updateFailed": "Update failed. Try again when online."
   },
   "fr": {
+    shareResult: "Partager le résultat",
+    shareCopied: "Résultat et lien copiés",
     "name": "Français (Canada)",
     "appTitle": "Droits de mutation immobilière",
     "metaDescription": "Calculateur hors ligne des droits de cession immobilière au Canada : Ontario et double taxe de Toronto, C.-B. et taxe de bienvenue au Québec (2026).",
